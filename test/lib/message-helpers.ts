@@ -1,5 +1,6 @@
 import type { Client as GraphClient } from '@microsoft/microsoft-graph-client';
 import type { Logger } from '../../src/types.ts';
+import waitFor from './wait-for.ts';
 
 // Type for error objects that may have status/code properties
 type ErrorWithStatus = {
@@ -113,21 +114,10 @@ export async function createTestMessage(client: GraphClient, opts: CreateTestMes
 
   // 3. After sending, query Sent Items to get the real sent message ID
   // (the draft ID becomes invalid after sending)
-  const timeout = 10000; // 10 seconds to find in Sent Items
-  const interval = 500;
-  const start = Date.now();
-
-  while (Date.now() - start < timeout) {
+  return waitFor(`the sent message with subject "${subject}" in Sent Items`, async () => {
     const sentMessages = await client.api('/me/mailFolders/SentItems/messages').filter(`subject eq '${subject}'`).top(1).get();
-
-    if (sentMessages?.value?.[0]?.id) {
-      return sentMessages.value[0].id;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, interval));
-  }
-
-  throw new Error(`createTestMessage: sent message not found in Sent Items with subject "${subject}" after ${timeout}ms`);
+    return sentMessages?.value?.[0]?.id as string | undefined;
+  });
 }
 
 /**

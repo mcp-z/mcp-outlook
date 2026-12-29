@@ -145,7 +145,7 @@ describe('message_search', () => {
         subject,
         body,
       });
-      await waitForSearch(sharedGraph, { body }, { expectedId: messageId, timeout: 20000 });
+      await waitForSearch(sharedGraph, { body }, { expectedId: messageId });
     });
 
     after(async () => {
@@ -581,7 +581,6 @@ describe('message_search', () => {
       // Use waitForSearch utility instead of inline polling to reduce API quota usage
       // This uses the same $search API that the message-search tool uses
       const messages = await waitForSearch(sharedGraph, query, {
-        timeout: 30000,
         select: 'id,subject',
       });
 
@@ -906,9 +905,9 @@ describe('message_search', () => {
     let comprehensiveMessageSearchHandler: TypedHandler<Input>;
 
     before(async function () {
-      // The before-hook sends 7 messages, which the test account cannot do; off unless TEST_INCLUDE_SEND=true
+      // The before-hook sends 7 messages. Outlook throttles sending (daily send limit), so CI does not run these; set TEST_INCLUDE_SEND=true in your local .env.test to run them.
       if (process.env.TEST_INCLUDE_SEND !== 'true') {
-        console.log('\n⚠️  Skipped: set TEST_INCLUDE_SEND=true to run; the test account cannot send mail\n');
+        console.log('\n⚠️  Skipped: Outlook throttles sending (daily send limit), so CI does not run these; set TEST_INCLUDE_SEND=true in your local .env.test to run them\n');
         this.skip();
       }
       const middlewareContext = await createMiddlewareContext();
@@ -989,14 +988,7 @@ describe('message_search', () => {
         const expectedId = createdMessageIds[i];
         if (!body || !expectedId) continue;
 
-        const found = await waitForSearch(
-          comprehensiveTestGraph,
-          { body },
-          {
-            expectedId,
-            timeout: 30000,
-          }
-        );
+        const found = await waitForSearch(comprehensiveTestGraph, { body }, { expectedId });
 
         if (Array.isArray(found)) {
           for (const message of found) {

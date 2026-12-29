@@ -69,7 +69,7 @@ describe('outlook-label-delete', () => {
         }
 
         // Wait for category to be deleted (eventual consistency)
-        await waitForCategoryDeleted(graph, categoryId, { timeout: 5000 });
+        await waitForCategoryDeleted(graph, categoryId);
 
         // Verify category no longer exists
         assert.ok(!(await categoryExists(graph, categoryId)), 'Category should not exist after deletion');
@@ -103,7 +103,7 @@ describe('outlook-label-delete', () => {
       createdIds.push(categoryId1, categoryId2);
 
       // Wait for BOTH categories to be indexed
-      await Promise.all([waitForCategory(graph, categoryId1, { timeout: 20000 }), waitForCategory(graph, categoryId2, { timeout: 20000 })]);
+      await Promise.all([waitForCategory(graph, categoryId1), waitForCategory(graph, categoryId2)]);
 
       // Verify categories exist before deletion
       const exists1 = await categoryExists(graph, categoryId1);
@@ -140,8 +140,8 @@ describe('outlook-label-delete', () => {
         assert.strictEqual(result2.error, undefined, 'result2 error should be undefined');
 
         // Wait for categories to be deleted (eventual consistency)
-        await waitForCategoryDeleted(graph, categoryId1, { timeout: 5000 });
-        await waitForCategoryDeleted(graph, categoryId2, { timeout: 5000 });
+        await waitForCategoryDeleted(graph, categoryId1);
+        await waitForCategoryDeleted(graph, categoryId2);
 
         // Verify categories no longer exist
         assert.ok(!(await categoryExists(graph, categoryId1)), 'Category 1 should not exist after deletion');
@@ -213,7 +213,7 @@ describe('outlook-label-delete', () => {
         assert.strictEqual(nonExistentResult.success, false, 'non-existent result should fail');
 
         // Wait for valid category to be deleted (eventual consistency)
-        await waitForCategoryDeleted(graph, validCategoryId, { timeout: 5000 });
+        await waitForCategoryDeleted(graph, validCategoryId);
 
         // Verify valid category no longer exists
         assert.ok(!(await categoryExists(graph, validCategoryId)), 'Valid category should not exist after deletion');

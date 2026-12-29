@@ -1,6 +1,6 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { setTimeout as delay } from 'timers/promises';
 import type { Logger } from '../../src/types.ts';
+import waitFor from './wait-for.ts';
 
 // Type for error objects that may have status/code properties
 type ErrorWithStatus = {
@@ -74,26 +74,8 @@ export async function categoryExists(graph: Client, id: string): Promise<boolean
 /**
  * Wait for a category to be deleted (eventual consistency)
  */
-export async function waitForCategoryDeleted(graph: Client, id: string, opts: { interval?: number; timeout?: number } = {}): Promise<void> {
-  const initialInterval = typeof opts.interval === 'number' ? opts.interval : 100;
-  const timeout = typeof opts.timeout === 'number' ? opts.timeout : 5000;
-  const maxInterval = 1000;
-  const start = Date.now();
-  let currentInterval = initialInterval;
-
-  while (true) {
-    if (Date.now() - start > timeout) {
-      throw new Error(`waitForCategoryDeleted: timeout waiting for category ${id} to be deleted`);
-    }
-    const exists = await categoryExists(graph, id);
-    if (!exists) {
-      return; // Successfully deleted
-    }
-
-    await delay(currentInterval);
-    // Exponential backoff with cap
-    currentInterval = Math.min(currentInterval * 1.5, maxInterval);
-  }
+export function waitForCategoryDeleted(graph: Client, id: string): Promise<true> {
+  return waitFor(`category ${id} to be deleted`, async () => ((await categoryExists(graph, id)) ? undefined : true));
 }
 
 /**

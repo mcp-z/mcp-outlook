@@ -1,22 +1,14 @@
-import { setTimeout as delay } from 'timers/promises';
+import isNotFound from './not-found.ts';
+import waitFor from './wait-for.ts';
 
-export default async function waitForCategory(client: { api: (path: string) => { get: () => Promise<{ id?: string }> } }, id: string, opts: { interval?: number; timeout?: number } = {}): Promise<unknown> {
-  const initialInterval = typeof opts.interval === 'number' ? opts.interval : 100;
-  const timeout = typeof opts.timeout === 'number' ? opts.timeout : 5000;
-  const maxInterval = 1000;
-  const start = Date.now();
-  let currentInterval = initialInterval;
-
-  while (true) {
-    if (Date.now() - start > timeout) throw new Error('waitForCategory: timeout waiting for category');
+export default function waitForCategory(client: { api: (path: string) => { get: () => Promise<{ id?: string }> } }, id: string): Promise<unknown> {
+  return waitFor(`category ${id}`, async () => {
     try {
       const resp = await client.api(`/me/outlook/masterCategories/${encodeURIComponent(id)}`).get();
-      if (resp && typeof (resp as Record<string, unknown>).id === 'string') return resp;
-    } catch {
-      // ignore and retry
+      return resp && typeof (resp as Record<string, unknown>).id === 'string' ? resp : undefined;
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+      return undefined;
     }
-    await delay(currentInterval);
-    // Exponential backoff with cap
-    currentInterval = Math.min(currentInterval * 1.5, maxInterval);
-  }
+  });
 }

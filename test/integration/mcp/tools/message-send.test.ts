@@ -9,13 +9,13 @@ import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
 import { deleteTestMessage } from '../../../lib/message-helpers.ts';
 
-// Sends real mail, which the test account cannot do; off unless TEST_INCLUDE_SEND=true
+// Sends real mail. Outlook throttles sending (daily send limit), so CI does not run these; set TEST_INCLUDE_SEND=true in your local .env.test to run them.
 const SEND_MODE = process.env.TEST_INCLUDE_SEND === 'true';
 
 describe('message_send', () => {
   before(function () {
     if (!SEND_MODE) {
-      console.log('\n⚠️  Skipped: set TEST_INCLUDE_SEND=true to run; the test account cannot send mail\n');
+      console.log('\n⚠️  Skipped: Outlook throttles sending (daily send limit), so CI does not run these; set TEST_INCLUDE_SEND=true in your local .env.test to run them\n');
       this.skip();
     }
   });
