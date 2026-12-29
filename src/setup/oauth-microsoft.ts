@@ -1,4 +1,4 @@
-import { type AccountAuthProvider, AccountServer } from '@mcp-z/oauth';
+import { AccountServer } from '@mcp-z/oauth';
 import { createDcrRouter, createLoopbackCallbackRouter, DcrOAuthProvider, DcrTokenVerifier, DeviceCodeProvider, LoopbackOAuthProvider } from '@mcp-z/oauth-microsoft';
 import type { Logger, PromptModule, ToolModule } from '@mcp-z/server';
 import type { Router } from 'express';
@@ -38,7 +38,6 @@ export interface AuthMiddleware {
 export interface OAuthAdapters {
   primary: LoopbackOAuthProvider | DeviceCodeProvider | DcrOAuthProvider;
   middleware: AuthMiddleware;
-  authAdapter: AccountAuthProvider;
   accountTools: ToolModule[];
   accountPrompts: PromptModule[];
   dcrRouter?: Router; // DCR OAuth endpoints (only for dcr mode)
@@ -110,16 +109,6 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
     // DCR uses bearer token authentication with middleware validation
     const middleware = primary.authMiddleware();
 
-    // Create auth email provider (stateless, no token storage)
-    const authAdapter: AccountAuthProvider = {
-      getAccessToken: () => {
-        throw new Error('DCR mode does not support getAccessToken - tokens are provided via bearer auth');
-      },
-      getUserEmail: () => {
-        throw new Error('DCR mode does not support getUserEmail - tokens are provided via bearer auth');
-      },
-    };
-
     // No account management tools for DCR (multi-user management at client registration level)
     const accountTools: ToolModule[] = [];
     const accountPrompts: PromptModule[] = [];
@@ -132,7 +121,6 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
     return {
       primary,
       middleware: middleware as AuthMiddleware,
-      authAdapter,
       accountTools,
       accountPrompts,
       dcrRouter,
@@ -160,12 +148,6 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
     // Device code uses single-user middleware (no account management needed)
     const middleware = deviceCodeProvider.authMiddleware();
 
-    // Create auth email provider
-    const authAdapter: AccountAuthProvider = {
-      getAccessToken: (accountId) => deviceCodeProvider.getAccessToken(accountId),
-      getUserEmail: (accountId) => deviceCodeProvider.getUserEmail(accountId),
-    };
-
     // No account management tools for device code (like service accounts)
     const accountTools: ToolModule[] = [];
     const accountPrompts: PromptModule[] = [];
@@ -174,7 +156,7 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
       service: oauthStaticConfig.service,
     });
 
-    return { primary, middleware: middleware as AuthMiddleware, authAdapter, accountTools, accountPrompts };
+    return { primary, middleware: middleware as AuthMiddleware, accountTools, accountPrompts };
   }
 
   // Always create primary adapter for file-based OAuth (loopback mode)
@@ -190,9 +172,6 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
     ...(oauthStaticConfig.redirectUri !== undefined && { redirectUri: oauthStaticConfig.redirectUri }),
   });
 
-  // Create auth email provider (used by account management tools)
-  const authAdapter: AccountAuthProvider = primary;
-
   // Select middleware AND account tools based on auth mode
   const middleware: ReturnType<LoopbackOAuthProvider['authMiddleware']> = primary.authMiddleware();
 
@@ -201,7 +180,7 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
     service: oauthStaticConfig.service,
     store: tokenStore,
     logger,
-    auth: authAdapter,
+    auth: primary,
   });
   const accountTools: ToolModule[] = result.tools as ToolModule[];
   const accountPrompts: PromptModule[] = result.prompts as PromptModule[];
@@ -209,5 +188,5 @@ export async function createOAuthAdapters(config: ServerConfig, deps: OAuthRunti
 
   const loopbackRouter = oauthStaticConfig.redirectUri ? createLoopbackCallbackRouter(primary) : undefined;
 
-  return { primary, middleware: middleware as AuthMiddleware, authAdapter, accountTools, accountPrompts, loopbackRouter };
+  return { primary, middleware: middleware as AuthMiddleware, accountTools, accountPrompts, loopbackRouter };
 }

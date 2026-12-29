@@ -6,49 +6,13 @@ import type { EnrichedExtra, Logger } from '@mcp-z/oauth-microsoft';
 import { ProtocolError, ProtocolErrorCode } from '@mcp-z/server';
 import { Client } from '@microsoft/microsoft-graph-client';
 import assert from 'assert';
+import { parse } from 'csv-parse/sync';
 import { existsSync } from 'fs';
 import { mkdir, readFile, rm } from 'fs/promises';
 import * as path from 'path';
 import type { Input, Output } from '../../../../src/mcp/tools/messages-export-csv.ts';
 import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
-
-/**
- * Simple CSV parser that handles quoted fields containing commas.
- * RFC 4180 compliant for basic CSV parsing.
- */
-function parseCsvRow(row: string): string[] {
-  const columns: string[] = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < row.length; i++) {
-    const char = row[i];
-    const nextChar = row[i + 1];
-
-    if (char === '"') {
-      if (inQuotes && nextChar === '"') {
-        // Escaped quote (double quote)
-        current += '"';
-        i++; // Skip next quote
-      } else {
-        // Toggle quote mode
-        inQuotes = !inQuotes;
-      }
-    } else if (char === ',' && !inQuotes) {
-      // Column separator (not inside quotes)
-      columns.push(current.trim());
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-
-  // Add last column
-  columns.push(current.trim());
-
-  return columns;
-}
 
 describe('Outlook messages export CSV tool (directory creation)', () => {
   let logger: Logger;
@@ -236,24 +200,24 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
       // Verify CSV file structure
       const csvPath = path.join(testStorageDir, structured.filename);
       const csvContent = await readFile(csvPath, 'utf-8');
-      const lines = csvContent.split('\n').filter((line) => line.trim());
+      const rows = parse(csvContent) as string[][];
 
       // Verify header row
-      assert.ok(lines.length > 0, 'CSV should have at least header row');
-      const headerLine = lines[0];
-      assert.ok(headerLine, 'Header line should exist');
-      assert.ok(headerLine.includes('id'), 'Header should include id');
-      assert.ok(headerLine.includes('subject'), 'Header should include subject');
-      assert.ok(headerLine.includes('from'), 'Header should include from');
-      assert.ok(headerLine.includes('to'), 'Header should include to');
-      assert.ok(headerLine.includes('date'), 'Header should include date');
+      assert.ok(rows.length > 0, 'CSV should have at least header row');
+      const headerRow = rows[0];
+      assert.ok(headerRow, 'Header line should exist');
+      assert.ok(headerRow.includes('id'), 'Header should include id');
+      assert.ok(headerRow.includes('subject'), 'Header should include subject');
+      assert.ok(headerRow.includes('from'), 'Header should include from');
+      assert.ok(headerRow.includes('to'), 'Header should include to');
+      assert.ok(headerRow.includes('date'), 'Header should include date');
 
       // If messages were found, verify data rows have actual values
       if (structured.rowCount > 0) {
-        assert.ok(lines.length > 1, 'CSV should have data rows when messages found');
+        assert.ok(rows.length > 1, 'CSV should have data rows when messages found');
 
-        // Parse CSV headers to get column indices using proper CSV parser
-        const headers = parseCsvRow(headerLine);
+        // Parse CSV headers to get column indices from the parsed header row
+        const headers = headerRow;
         const idIndex = headers.indexOf('id');
         const subjectIndex = headers.indexOf('subject');
         const fromIndex = headers.indexOf('from');
@@ -266,9 +230,9 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
         assert.ok(dateIndex >= 0, 'date column should exist in header');
 
         // Check first data row has correct number of columns and validates critical fields
-        const firstDataRow = lines[1];
+        const firstDataRow = rows[1];
         assert.ok(firstDataRow, 'Should have first data row');
-        const columns = parseCsvRow(firstDataRow);
+        const columns = firstDataRow;
 
         // CSV rows should have same number of columns as headers
         assert.ok(columns.length === headers.length, `CSV row should have ${headers.length} columns, got ${columns.length}`);
@@ -349,9 +313,9 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
         assert.strictEqual(existsSync(csvPath), true, 'CSV file should exist');
 
         const csvContent = await readFile(csvPath, 'utf-8');
-        const lines = csvContent.split('\n').filter((line) => line.trim());
+        const rows = parse(csvContent) as string[][];
 
-        assert.ok(lines.length >= 1, 'Should have at least header row');
+        assert.ok(rows.length >= 1, 'Should have at least header row');
         assert.strictEqual(structured.rowCount, 0, 'Should report 0 rows for empty results');
       }
     });
@@ -398,19 +362,19 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
         // Verify CSV has proper structure even with no data
         const csvPath = path.join(testStorageDir, structured.filename);
         const csvContent = await readFile(csvPath, 'utf-8');
-        const lines = csvContent.split('\n').filter((line) => line.trim());
+        const rows = parse(csvContent) as string[][];
 
         // Must have header row
-        assert.ok(lines.length >= 1, 'Should have header row');
-        const headerLine = lines[0];
-        assert.ok(headerLine, 'Header line should exist');
+        assert.ok(rows.length >= 1, 'Should have header row');
+        const headerRow = rows[0];
+        assert.ok(headerRow, 'Header line should exist');
 
         // Verify all expected columns are in header
-        assert.ok(headerLine.includes('id'), 'Header should include id');
-        assert.ok(headerLine.includes('from'), 'Header should include from');
-        assert.ok(headerLine.includes('to'), 'Header should include to');
-        assert.ok(headerLine.includes('subject'), 'Header should include subject');
-        assert.ok(headerLine.includes('date'), 'Header should include date');
+        assert.ok(headerRow.includes('id'), 'Header should include id');
+        assert.ok(headerRow.includes('from'), 'Header should include from');
+        assert.ok(headerRow.includes('to'), 'Header should include to');
+        assert.ok(headerRow.includes('subject'), 'Header should include subject');
+        assert.ok(headerRow.includes('date'), 'Header should include date');
       }
     });
 
@@ -435,9 +399,9 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
         assert.strictEqual(existsSync(csvPath), true, 'CSV file should exist');
 
         const csvContent = await readFile(csvPath, 'utf-8');
-        const lines = csvContent.split('\n').filter((line) => line.trim());
+        const rows = parse(csvContent) as string[][];
 
-        assert.ok(lines.length >= 1, 'Should have header row');
+        assert.ok(rows.length >= 1, 'Should have header row');
         assert.strictEqual(structured.rowCount, 0, 'Should report 0 rows');
       }
     });
