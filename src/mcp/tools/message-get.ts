@@ -41,6 +41,37 @@ const config = {
 export type Input = z.infer<typeof inputSchema>;
 export type Output = z.infer<typeof outputSchema>;
 
+export interface AttachmentInfo {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size?: number;
+}
+
+// Inline attachments are listed like any other, matching mcp-gmail.
+export function toAttachmentInfos(items: MicrosoftGraph.Attachment[] | undefined): AttachmentInfo[] {
+  const out: AttachmentInfo[] = [];
+  for (const item of items ?? []) {
+    if (!item.id) continue;
+    const info: AttachmentInfo = { id: item.id, filename: item.name ?? '', mimeType: item.contentType ?? 'application/octet-stream' };
+    if (typeof item.size === 'number') info.size = item.size;
+    out.push(info);
+  }
+  return out;
+}
+
+type GraphApi = { api(path: string): { select(fields: string): { get(): Promise<unknown> } } };
+
+// Always asked for: Graph's message.hasAttachments excludes inline attachments, so it cannot gate this call.
+// https://learn.microsoft.com/en-us/graph/api/resources/message ($select keeps contentBytes out of the response)
+export async function listAttachments(graph: GraphApi, id: string): Promise<AttachmentInfo[]> {
+  const list = (await graph
+    .api(`/me/messages/${encodeURIComponent(id)}/attachments`)
+    .select('id,name,contentType,size')
+    .get()) as { value?: MicrosoftGraph.Attachment[] };
+  return toAttachmentInfos(list.value);
+}
+
 async function handler({ id, fields, contentType, excludeThreadHistory }: Input, extra: EnrichedExtra): Promise<CallToolResult> {
   const logger = extra.logger;
 
@@ -71,6 +102,8 @@ async function handler({ id, fields, contentType, excludeThreadHistory }: Input,
       bodyContent = excludeThreadHistory ? extractCurrentMessageFromHtmlToText(bodyContent) : extractCurrentMessageFromHtmlToText(message.body?.content ?? '');
     }
 
+    const attachments = await listAttachments(graph, id);
+
     // Build full message data
     const payload = {
       id: message.id,
@@ -80,6 +113,9 @@ async function handler({ id, fields, contentType, excludeThreadHistory }: Input,
       snippet: message.bodyPreview,
       body: bodyContent,
       bodyContentType: contentType,
+      hasAttachments: attachments.length > 0,
+      attachmentCount: attachments.length,
+      attachments,
     };
 
     // Filter based on requested fields

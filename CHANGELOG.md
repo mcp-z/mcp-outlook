@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.1] - 2026-12-28
+
+### Added
+
+- `message-get` lists a message's attachments (`id`, `filename`, `mimeType`, `size`) and returns `hasAttachments` and `attachmentCount`, as `mcp-gmail` does. Inline attachments are included; attachment content is never downloaded.
+
 ## [2.5.0] - 2026-12-28
 
 ### Fixed
