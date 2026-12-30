@@ -13,7 +13,6 @@ export interface OutlookSearchOptions {
   limit?: number;
   includeBody?: boolean;
   maxPages?: number | null;
-  maxItemsScanned?: number | null;
   pageSize?: number;
   pageToken?: string | undefined;
   logger: Logger;
@@ -25,7 +24,7 @@ export interface OutlookSearchResult {
 }
 
 export async function searchMessages(graph: Client, opts: OutlookSearchOptions): Promise<OutlookSearchResult> {
-  const { query, includeBody = false, pageSize = 50, pageToken, maxPages = null, maxItemsScanned = null, logger } = opts;
+  const { query, includeBody = false, pageSize = 50, pageToken, maxPages = null, logger } = opts;
 
   const graphPlan = query
     ? toGraphFilter(query)
@@ -82,7 +81,6 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
         pageSize,
         logger,
         maxPages: maxPages ?? null,
-        maxItemsScanned: maxItemsScanned ?? null,
         mode: 'search',
       });
 
@@ -112,7 +110,6 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
         predicate,
         logger,
         maxPages: maxPages ?? null,
-        maxItemsScanned: maxItemsScanned ?? null,
         startLink: resumeFilter ? pageState.link : undefined,
         startOffset: resumeFilter ? pageState.offset : 0,
         mode: 'filter',
@@ -197,7 +194,6 @@ interface CollectParams {
   pageSize: number;
   logger: Logger;
   maxPages: number | null;
-  maxItemsScanned: number | null;
   mode: 'search' | 'filter';
 }
 
@@ -211,7 +207,7 @@ interface CollectResult {
 const EMPTY_COLLECT: CollectResult = { collected: [], capHit: false };
 
 async function collectClientFilteredPages(params: CollectParams): Promise<CollectResult> {
-  const { graph, search, filter, startLink, startOffset = 0, predicate, includeBody, pageSize, logger, maxPages, maxItemsScanned, mode } = params;
+  const { graph, search, filter, startLink, startOffset = 0, predicate, includeBody, pageSize, logger, maxPages, mode } = params;
   let currentLink = startLink;
   let offset = startOffset;
   const collected: Message[] = [];
@@ -219,7 +215,6 @@ async function collectClientFilteredPages(params: CollectParams): Promise<Collec
   let lastNextLink: string | undefined;
   let capHit = false;
   let pagesFetched = 0;
-  let scannedItems = 0;
 
   mainLoop: while (collected.length < pageSize) {
     if (maxPages !== null && pagesFetched >= maxPages) {
@@ -250,11 +245,6 @@ async function collectClientFilteredPages(params: CollectParams): Promise<Collec
 
     for (let idx = 0; idx < sliced.length; idx += 1) {
       const message = sliced[idx];
-      scannedItems += 1;
-      if (maxItemsScanned !== null && scannedItems > maxItemsScanned) {
-        capHit = true;
-        break mainLoop;
-      }
       if (predicate && !predicate(message)) {
         continue;
       }

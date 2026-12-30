@@ -62,4 +62,21 @@ describe('checkNextLink', () => {
   it('refuses a link on another version', () => {
     refused('https://graph.microsoft.com/beta/me/messages?$skip=3', /path \/beta\/me\/messages/);
   });
+
+  it('accepts a link that pages the given path, however its id is percent-encoded', () => {
+    const path = '/me/messages/AAMk%3D/attachments';
+    assert.strictEqual(checkNextLink(`https://graph.microsoft.com/v1.0${path}?$skip=10`, path), `${path}?$skip=10`);
+    assert.strictEqual(checkNextLink('https://graph.microsoft.com/v1.0/me/messages/AAMk=/attachments?$skip=10', path), '/me/messages/AAMk=/attachments?$skip=10');
+  });
+
+  it('refuses a link that does not page the given path', () => {
+    const path = '/me/messages/m1/attachments';
+    for (const other of ['/me/messages/m2/attachments', '/me/messages', '/me/messages/m1%2Fattachments']) {
+      assert.throws(() => checkNextLink(`https://graph.microsoft.com/v1.0${other}?$skip=10`, path), ProtocolError);
+    }
+  });
+
+  it('refuses an attachments link when no path is given', () => {
+    refused('https://graph.microsoft.com/v1.0/me/messages/m1/attachments?$skip=10', /path \/v1\.0\/me\/messages\/m1\/attachments/);
+  });
 });

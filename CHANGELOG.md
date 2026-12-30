@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.4] - 2026-12-29
+
+### Fixed
+
+- `message-get` follows the next-page links of a message's attachment list, so a list returned in several pages is no longer cut short.
+
 ## [2.5.3] - 2026-12-29
 
 ### Fixed

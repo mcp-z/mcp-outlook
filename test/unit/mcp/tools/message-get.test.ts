@@ -28,7 +28,7 @@ describe('message-get listAttachments', () => {
     const graph = {
       api: (path: string) => {
         paths.push(path);
-        return { select: () => ({ get: async () => ({ value: [{ id: 'i1', name: 'logo.png', contentType: 'image/png', size: 10, isInline: true }] }) }) };
+        return { select: () => ({ get: async () => ({ value: [{ id: 'i1', name: 'logo.png', contentType: 'image/png', size: 10, isInline: true }] }) }), get: async () => ({}) };
       },
     };
     const out = await listAttachments(graph, 'm1');

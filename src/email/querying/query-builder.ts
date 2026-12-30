@@ -156,7 +156,7 @@ function collectSearchTerms(query: QueryNode): { terms: string[]; usesText: bool
   function pushOperatorTerms(value: FieldOperator | string | undefined) {
     if (!value) return;
     if (typeof value === 'string') {
-      const clause = buildClause(null, value);
+      const clause = buildClause(value);
       if (clause) state.terms.push(clause);
       return;
     }
@@ -168,7 +168,7 @@ function collectSearchTerms(query: QueryNode): { terms: string[]; usesText: bool
       pushAllTerms(value.$all);
     }
     if (Array.isArray(value.$none) && value.$none.length > 0) {
-      const clauses = value.$none.map((term) => buildClause(null, String(term ?? ''))).filter(Boolean);
+      const clauses = value.$none.map((term) => buildClause(String(term ?? ''))).filter(Boolean);
       if (clauses.length === 1) {
         state.terms.push(`NOT ${clauses[0]}`);
       } else if (clauses.length > 1) {
@@ -178,13 +178,13 @@ function collectSearchTerms(query: QueryNode): { terms: string[]; usesText: bool
   }
 
   function pushAnyTerms(values: string[]) {
-    const clauses = values.map((val) => buildClause(null, val)).filter(Boolean);
+    const clauses = values.map((val) => buildClause(val)).filter(Boolean);
     if (!clauses.length) return;
     state.terms.push(clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`);
   }
 
   function pushAllTerms(values: string[]) {
-    const clauses = values.map((val) => buildClause(null, val)).filter(Boolean);
+    const clauses = values.map((val) => buildClause(val)).filter(Boolean);
     if (!clauses.length) return;
     // Graph $search silently ignores "(A AND B)" expressions, so narrow with the
     // first term only; the client-side $all predicate enforces the rest.
@@ -209,7 +209,7 @@ function collectSearchTerms(query: QueryNode): { terms: string[]; usesText: bool
       .replace(/_/g, '\\_');
   }
 
-  function buildClause(_prefix: string | null, value: string): string {
+  function buildClause(value: string): string {
     const trimmed = value.trim();
     if (!trimmed) return '';
     const escaped = escapeKQL(trimmed);

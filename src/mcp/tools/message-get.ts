@@ -8,6 +8,7 @@ import { type CallToolResult, createFieldsSchema, filterFields, ProtocolError, P
 import { Client } from '@microsoft/microsoft-graph-client';
 import type * as MicrosoftGraph from '@microsoft/microsoft-graph-types';
 import { z } from 'zod';
+import { checkNextLink } from '../../email/querying/next-link.ts';
 
 const inputSchema = z.object({
   id: z.coerce.string().trim().min(1).describe('Outlook message ID to retrieve'),
@@ -60,16 +61,20 @@ export function toAttachmentInfos(items: MicrosoftGraph.Attachment[] | undefined
   return out;
 }
 
-type GraphApi = { api(path: string): { select(fields: string): { get(): Promise<unknown> } } };
+type GraphApi = { api(path: string): { select(fields: string): { get(): Promise<unknown> }; get(): Promise<unknown> } };
+type AttachmentPage = { value?: MicrosoftGraph.Attachment[]; '@odata.nextLink'?: string };
 
 // Always asked for: Graph's message.hasAttachments excludes inline attachments, so it cannot gate this call.
 // https://learn.microsoft.com/en-us/graph/api/resources/message ($select keeps contentBytes out of the response)
 export async function listAttachments(graph: GraphApi, id: string): Promise<AttachmentInfo[]> {
-  const list = (await graph
-    .api(`/me/messages/${encodeURIComponent(id)}/attachments`)
-    .select('id,name,contentType,size')
-    .get()) as { value?: MicrosoftGraph.Attachment[] };
-  return toAttachmentInfos(list.value);
+  const path = `/me/messages/${encodeURIComponent(id)}/attachments`;
+  let page = (await graph.api(path).select('id,name,contentType,size').get()) as AttachmentPage;
+  const items = [...(page.value ?? [])];
+  while (page['@odata.nextLink']) {
+    page = (await graph.api(checkNextLink(page['@odata.nextLink'], path)).get()) as AttachmentPage;
+    items.push(...(page.value ?? []));
+  }
+  return toAttachmentInfos(items);
 }
 
 async function handler({ id, fields, contentType, excludeThreadHistory }: Input, extra: EnrichedExtra): Promise<CallToolResult> {
