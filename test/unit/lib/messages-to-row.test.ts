@@ -104,3 +104,21 @@ it('toRowFromOutlook: trims when quoted block has only > prefixes', () => {
   assert.ok(body.includes('Details'));
   assert.ok(!/q2/.test(body));
 });
+
+it('toRowFromOutlook: handles 1 MB hostile reply-like body in linear time', () => {
+  const hostile = `on ${'at , '.repeat(200_000)}`;
+  const msg = {
+    id: 'mid',
+    conversationId: 'cid',
+    subject: 'Hostile',
+    toRecipients: [],
+    from: {},
+    ccRecipients: [],
+    bccRecipients: [],
+    receivedDateTime: 'Sat, 30 Aug 2025 15:44:48 -0700',
+    bodyPreview: 'snippet',
+    body: { contentType: 'html' as const, content: `<p>${hostile}</p>` },
+  };
+  const row = toRowFromOutlook(msg, { body: true });
+  assert.strictEqual(row[11], hostile.trim());
+});

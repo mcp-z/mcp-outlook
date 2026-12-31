@@ -7,6 +7,7 @@ import type { ToolModule } from '@mcp-z/server';
 import { type CallToolResult, ProtocolError, ProtocolErrorCode } from '@mcp-z/server';
 import { Client } from '@microsoft/microsoft-graph-client';
 import { z } from 'zod';
+import { idSegment } from '../../lib/id-segment.ts';
 
 const LabelResultSchema = z.object({
   id: z.string().describe('Message ID the categories were added to'),
@@ -41,12 +42,11 @@ async function handler({ id, labels }: Input, extra: EnrichedExtra): Promise<Cal
   const logger = extra.logger;
   logger.info('outlook.label.add called', { id, labels });
 
+  const segment = idSegment(id);
+
   try {
     const graph = Client.initWithMiddleware({ authProvider: extra.authContext.auth });
-    await graph
-      .api(`/me/messages/${encodeURIComponent(id)}`)
-      .header('Content-Type', 'application/json')
-      .patch({ categories: labels });
+    await graph.api(`/me/messages/${segment}`).header('Content-Type', 'application/json').patch({ categories: labels });
 
     const result: Output = {
       type: 'success' as const,

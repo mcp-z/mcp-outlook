@@ -18,4 +18,13 @@ describe('setup/version-help', () => {
     assert.ok(output?.includes('.mcp-z/mcp-outlook/files beside the nearest .mcp.json, else ~/.mcp-z/mcp-outlook/files'));
     assert.ok(!output?.includes('(default: file://~/.mcp-z/mcp-outlook/files)'));
   });
+
+  it('help says a non-loopback address needs --auth=dcr, for all four settings', () => {
+    const output = handleVersionHelp(['--help']).output ?? '';
+    for (const setting of ['--redirect-uri=<uri>', '--base-url=<url>', 'REDIRECT_URI ', 'BASE_URL ']) {
+      const line = output.split('\n').find((l) => l.trim().startsWith(setting));
+      assert.ok(line, `${setting} is listed`);
+      assert.ok(line.includes('--auth=dcr'), line);
+    }
+  });
 });

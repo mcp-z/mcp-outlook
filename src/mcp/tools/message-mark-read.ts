@@ -7,6 +7,7 @@ import type { ToolModule } from '@mcp-z/server';
 import { type CallToolResult, ProtocolError, ProtocolErrorCode } from '@mcp-z/server';
 import { Client } from '@microsoft/microsoft-graph-client';
 import { z } from 'zod';
+import { idSegment } from '../../lib/id-segment.ts';
 
 const SuccessSchema = z.object({
   success: z.boolean().describe('Whether the operation completed successfully'),
@@ -45,9 +46,11 @@ async function handler({ id }: Input, extra: EnrichedExtra): Promise<CallToolRes
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Missing id');
   }
 
+  const segment = idSegment(id);
+
   try {
     const graph = Client.initWithMiddleware({ authProvider: extra.authContext.auth });
-    await graph.api(`/me/messages/${encodeURIComponent(id)}`).update({ isRead: true });
+    await graph.api(`/me/messages/${segment}`).update({ isRead: true });
 
     logger.info('outlook-message-mark-read success', { id });
 

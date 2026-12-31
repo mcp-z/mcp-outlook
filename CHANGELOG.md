@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.6.0] - 2026-12-31
+
+### Fixed
+
+- **Security:** `@mcp-z/email` 1.1.9 is now required (`^1.1.9`), preventing a crafted email body from holding the server in cubic backtracking during message extraction (`message-get`, `message-search`, `messages-export-csv`).
+- **Security:** a caller could stop the server with an export filename too long for the file system (`messages-export-csv`): the failed file open was an unhandled error. Now the call fails with `Error exporting messages to CSV: ENAMETOOLONG` (over HTTP any file system or path-validation error reports its code only, including `ERR_INVALID_ARG_VALUE` for NUL bytes, without the store path) and the server keeps running. A query that fails during an export now closes the file and removes the partial file.
+- **Security:** with `@mcp-z/server` before 2.5.0, a `filename` given to `messages-export-csv` that contained enough `../` segments (for example `x/../../escape.csv`) wrote the export outside the file store, and a name containing `#`, `?` or `%` produced a link that did not download. `@mcp-z/server` 2.5.0 is now required (`^2.5.0`). Directory parts are dropped from `filename`, so `x/../../escape.csv` is stored as `<id>~escape.csv` inside the store.
+- **Security:** `message-search` no longer follows a `pageToken` link it did not issue. A caller could hand back a token whose link named another host or another Graph path, and the server would send that request. Such a token is now refused as `Invalid pageToken` (InvalidParams) before any request is sent.
+- **Security:** a message or category id of `.` or `..` is now refused as InvalidParams before any request is sent. It was passed to Microsoft Graph unchanged, and the request URL then dropped a path segment (id `..` sent `DELETE /me/` from `message-move-to-trash` and `DELETE /me/outlook/` from `label-delete`, `POST /me/reply` from `message-respond`). Applies to `message-get`, `message-mark-read`, `message-respond`, `message-move-to-trash`, `label-add` and `label-delete`, which answer InvalidParams, and to the `email` resource, which answers an error. An id that cannot be encoded (an unpaired surrogate) is refused the same way, as `Invalid id`; before, `message-move-to-trash` reported it as a failed id inside a normal result and the other tools answered `URI malformed`. Ids containing `/`, `=`, `+` or `-` are unchanged.
+
+### Changed
+
+- Running a server with `--auth=dcr` on the internet is not advised yet: a coming release strengthens its sign-in.
+- Over HTTP, a server given a non-loopback address (not localhost, 127.0.0.0/8 or ::1) by `--base-url`, `BASE_URL`, `--redirect-uri` or `REDIRECT_URI` no longer starts without `--auth=dcr`; the error says to use `--auth=dcr`. `messages-export-csv` is not available with `--auth=dcr`, so CSV export links can no longer be served from such an address. CSV export on localhost and over stdio is unchanged.
+
 ## [2.5.4] - 2026-12-29
 
 ### Fixed

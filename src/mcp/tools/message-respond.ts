@@ -8,6 +8,7 @@ import type { ToolModule } from '@mcp-z/server';
 import { type CallToolResult, ProtocolError, ProtocolErrorCode } from '@mcp-z/server';
 import { Client } from '@microsoft/microsoft-graph-client';
 import { z } from 'zod';
+import { idSegment } from '../../lib/id-segment.ts';
 
 const SuccessSchema = z.object({
   success: z.boolean().describe('Whether the reply was sent successfully'),
@@ -48,9 +49,11 @@ async function handler({ id, body, contentType }: Input, extra: EnrichedExtra): 
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Missing id or body');
   }
 
+  const segment = idSegment(id);
+
   try {
     const graph = Client.initWithMiddleware({ authProvider: extra.authContext.auth });
-    await graph.api(`/me/messages/${encodeURIComponent(id)}/reply`).post({ message: { body: { contentType: contentType === 'html' ? 'HTML' : 'Text', content: body } } });
+    await graph.api(`/me/messages/${segment}/reply`).post({ message: { body: { contentType: contentType === 'html' ? 'HTML' : 'Text', content: body } } });
 
     logger.info('outlook.respond success', { id });
 

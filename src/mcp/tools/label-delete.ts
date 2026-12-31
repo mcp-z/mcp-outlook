@@ -8,6 +8,7 @@ import { type CallToolResult, ProtocolError, ProtocolErrorCode } from '@mcp-z/se
 import { Client } from '@microsoft/microsoft-graph-client';
 import { z } from 'zod';
 import { CHUNK_SIZE, MAX_BATCH_SIZE } from '../../constants.ts';
+import { idSegment } from '../../lib/id-segment.ts';
 
 const BatchResultSchema = z.object({
   totalRequested: z.number().describe('Total number of categories requested to delete'),
@@ -73,6 +74,8 @@ async function handler({ ids }: Input, extra: EnrichedExtra): Promise<CallToolRe
     }
   }
 
+  for (const id of ids) idSegment(id);
+
   if (invalidIds.length > 0) {
     logger.info('outlook-label-delete found invalid ids', { invalidIds, count: invalidIds.length });
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Found ${invalidIds.length} invalid IDs (contain invalid characters): ${invalidIds.join(', ')}`);
@@ -91,7 +94,7 @@ async function handler({ ids }: Input, extra: EnrichedExtra): Promise<CallToolRe
       const chunkResults: Array<{ status: string; value?: unknown; reason?: unknown }> = [];
       for (const id of chunk) {
         try {
-          await graph.api(`/me/outlook/masterCategories/${encodeURIComponent(id)}`).delete();
+          await graph.api(`/me/outlook/masterCategories/${idSegment(id)}`).delete();
           chunkResults.push({ status: 'fulfilled', value: { id, success: true } });
         } catch (error) {
           chunkResults.push({ status: 'rejected', reason: error });

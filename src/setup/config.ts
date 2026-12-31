@@ -25,14 +25,14 @@ const _require = typeof require !== 'undefined' && require !== global.require ? 
  * - --auth=<mode>          Authentication mode (default: loopback-oauth)
  *                          Modes: loopback-oauth, device-code, dcr
  * - --headless             Disable browser auto-open, return auth URL instead
- * - --redirect-uri=<uri>   OAuth redirect URI (default: ephemeral loopback)
+ * - --redirect-uri=<uri>   OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.
  * - --tenant-id=<id>       Microsoft tenant ID (overrides MS_TENANT_ID env var)
  * - --dcr-store-uri=<uri>  DCR client storage URI (default: .mcp-z/dcr.json)
  * - --port=<port>          Enable HTTP transport on specified port
  * - --stdio                Enable stdio transport (default if no port)
  * - --log-level=<level>    Logging level (default: info)
  * - --resource-store-uri=<uri>    Resource store URI for CSV file storage (default: .mcp-z/mcp-outlook/files beside the nearest .mcp.json, else ~/.mcp-z/mcp-outlook/files)
- * - --base-url=<url>       Base URL for HTTP file serving (default: http://localhost for HTTP transports)
+ * - --base-url=<url>       Base URL for HTTP file serving (default: http://localhost for HTTP transports). Over HTTP a non-loopback address needs --auth=dcr.
  *
  * Environment Variables:
  * - MS_CLIENT_ID           OAuth client ID (REQUIRED)
@@ -45,7 +45,8 @@ const _require = typeof require !== 'undefined' && require !== global.require ? 
  * - PORT                   Default HTTP port (optional)
  * - LOG_LEVEL              Default logging level (optional)
  * - RESOURCE_STORE_URI            Resource store URI (optional, file://)
- * - BASE_URL               Base URL for HTTP file serving (optional)
+ * - REDIRECT_URI           Default OAuth redirect URI (optional, same as --redirect-uri). Over HTTP a non-loopback address needs --auth=dcr.
+ * - BASE_URL               Base URL for HTTP file serving (optional). Over HTTP a non-loopback address needs --auth=dcr.
  *
  * OAuth Scopes (from constants.ts):
  * openid profile offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/MailboxSettings.ReadWrite

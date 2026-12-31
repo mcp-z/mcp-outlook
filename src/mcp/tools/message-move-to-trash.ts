@@ -8,6 +8,7 @@ import { type CallToolResult, ProtocolError, ProtocolErrorCode } from '@mcp-z/se
 import { Client } from '@microsoft/microsoft-graph-client';
 import { z } from 'zod';
 import { CHUNK_SIZE, MAX_BATCH_SIZE } from '../../constants.ts';
+import { idSegment } from '../../lib/id-segment.ts';
 
 const BatchResultSchema = z.object({
   totalRequested: z.number().describe('Total number of messages requested to trash'),
@@ -77,6 +78,7 @@ async function handler({ ids }: Input, extra: EnrichedExtra): Promise<CallToolRe
       invalidIds.push(id);
       continue;
     }
+    idSegment(trimmedId);
     validatedIds.push(trimmedId);
   }
 
@@ -101,7 +103,7 @@ async function handler({ ids }: Input, extra: EnrichedExtra): Promise<CallToolRe
 
       const chunkResults = await Promise.allSettled(
         chunk.map(async (id) => {
-          await graph.api(`/me/messages/${encodeURIComponent(id)}`).delete();
+          await graph.api(`/me/messages/${idSegment(id)}`).delete();
           return { id, success: true };
         })
       );

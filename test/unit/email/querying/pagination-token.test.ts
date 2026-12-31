@@ -1,6 +1,7 @@
 import '../../../lib/env-loader.ts';
 import { ProtocolError, ProtocolErrorCode } from '@mcp-z/server';
 import assert from 'assert';
+import { checkNextLink } from '../../../../src/email/querying/next-link.ts';
 import { decodeNextPageToken, encodeNextPageToken } from '../../../../src/email/querying/pagination-token.ts';
 
 // A v2 token as the previous version issued it: base64url of {"v":2,"skipToken":"abc","offset":0,"mode":"search"}, written as a literal.
@@ -70,4 +71,69 @@ describe('pagination-token', () => {
     const payload = Buffer.from(JSON.stringify({ v: 1, link: '/me/messages?$skip=3', offset: 0 })).toString('base64url');
     assert.throws(() => decodeNextPageToken(`v3:${payload}`), /Invalid pageToken/);
   });
+
+  // Links as this server issues them: the path and query checkNextLink returns for a Graph next-page link.
+  const SELECT = '$select=id,conversationId,receivedDateTime,subject,bodyPreview,from,toRecipients,ccRecipients,bccRecipients';
+  const issued: Array<[string, string, string | undefined]> = [
+    ['a plain list', `/me/messages?${SELECT}&$top=3&$skip=3`, undefined],
+    ['a search', `/me/messages?$search=%22subject%3Atest%22&${SELECT}&$top=3&$skiptoken=A1b2C3`, 'search'],
+    ['a filter', `/me/messages?$filter=isRead%20eq%20false&${SELECT}&$top=3&$skiptoken=A1b2C3`, 'filter'],
+  ];
+  for (const [label, link, mode] of issued) {
+    it(`accepts the link this server issued for ${label}`, () => {
+      const decoded = decodeNextPageToken(encodeNextPageToken({ link, offset: 2, ...(mode && { mode }) }));
+      assert.strictEqual(decoded.link, link);
+      assert.strictEqual(decoded.offset, 2);
+    });
+  }
+
+  const forged = [
+    'https://evil.example/v1.0/me/messages?$skip=3',
+    'https://graph.microsoft.com/v1.0/me/messages?$skip=3',
+    'http://127.0.0.1:1/me/messages',
+    '//evil.example/me/messages',
+    'me/messages?$skip=3',
+    '/me/drafts?$top=3',
+    '/users',
+    '/me/messages/../../users',
+    '/me/messages/%2e%2e/%2e%2e/users',
+    '/me/messages\\..\\users',
+    '/me/messages/m1/attachments?$skip=3',
+    '/beta/me/messages',
+  ];
+  for (const link of forged) {
+    it(`refuses a token whose link is ${JSON.stringify(link)} as InvalidParams`, () => {
+      assert.throws(
+        () => decodeNextPageToken(encodeNextPageToken({ link, offset: 0 })),
+        (error: unknown) => {
+          assert.ok(error instanceof ProtocolError);
+          assert.strictEqual(error.code, ProtocolErrorCode.InvalidParams);
+          assert.strictEqual(error.message, 'Invalid pageToken');
+          return true;
+        }
+      );
+    });
+  }
+
+  // checkNextLink accepts these (it normalizes them), so only the comparison with what was handed in refuses them.
+  const notInNormalForm = [
+    ['a fragment', '/me/messages?x=a#b'],
+    ['a raw space', '/me/messages?x=a b'],
+    ['a non-ASCII letter', '/me/messages?u=\u00fc'],
+    ['a raw tab', '/me/messages?x=a\tb'],
+  ];
+  for (const [label, link] of notInNormalForm) {
+    it(`refuses a link with ${label} though checkNextLink accepts it`, () => {
+      assert.doesNotThrow(() => checkNextLink(`https://graph.microsoft.com/v1.0${link}`));
+      assert.throws(
+        () => decodeNextPageToken(encodeNextPageToken({ link, offset: 0 })),
+        (error: unknown) => {
+          assert.ok(error instanceof ProtocolError);
+          assert.strictEqual(error.code, ProtocolErrorCode.InvalidParams);
+          assert.strictEqual(error.message, 'Invalid pageToken');
+          return true;
+        }
+      );
+    });
+  }
 });

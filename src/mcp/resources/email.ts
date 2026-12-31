@@ -4,6 +4,7 @@ import type { ReadResourceResult, ResourceConfig, ResourceModule, ServerContext 
 import { ResourceTemplate } from '@mcp-z/server';
 import { Client } from '@microsoft/microsoft-graph-client';
 import type * as MicrosoftGraph from '@microsoft/microsoft-graph-types';
+import { idSegment } from '../../lib/id-segment.ts';
 
 export default function createResource() {
   const template = new ResourceTemplate('outlook://messages/{id}', {
@@ -21,7 +22,7 @@ export default function createResource() {
       logger.info(variables, 'outlook-email resource fetch');
 
       const graph = Client.initWithMiddleware({ authProvider: authContext.auth });
-      const message = (await graph.api(`/me/messages/${encodeURIComponent(variables.id)}`).get()) as MicrosoftGraph.Message;
+      const message = (await graph.api(`/me/messages/${idSegment(variables.id)}`).get()) as MicrosoftGraph.Message;
 
       // Build message data
       const toAddresses = message.toRecipients?.map((r) => r.emailAddress?.address).filter(Boolean);

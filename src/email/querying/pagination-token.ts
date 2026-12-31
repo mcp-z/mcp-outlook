@@ -1,6 +1,8 @@
 import { ProtocolError, ProtocolErrorCode } from '@mcp-z/server';
+import { checkNextLink } from './next-link.ts';
 
 const PREFIX = 'v3:';
+const GRAPH_V1 = 'https://graph.microsoft.com/v1.0';
 
 interface V3Payload {
   v: 3;
@@ -35,6 +37,8 @@ export function decodeNextPageToken(token: string | undefined): DecodeNextPageTo
     if (parsed.v !== 3) throw new Error('unsupported token version');
     const { link, offset, mode } = parsed;
     if (link !== undefined && (typeof link !== 'string' || link === '')) throw new Error('invalid link');
+    // A caller hands the token back, so its link must be one this server issued: checkNextLink returns exactly what it was given.
+    if (typeof link === 'string' && checkNextLink(`${GRAPH_V1}${link}`) !== link) throw new Error('link was not issued by this server');
     if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0) throw new Error('invalid offset');
     return {
       ...(typeof link === 'string' && { link }),
