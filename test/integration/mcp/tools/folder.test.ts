@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import type { Input } from '../../../../src/mcp/tools/message-search.ts';
 import { createExtra, type TypedHandler } from '../../../lib/create-extra.ts';
 import createMiddlewareContext from '../../../lib/create-middleware-context.ts';
+import { throwFailures } from '../../../lib/throw-failures.ts';
 import waitFor from '../../../lib/wait-for.ts';
 
 interface Found {
@@ -20,10 +21,10 @@ interface Found {
 const resultOf = <T>(answer: CallToolResult): T => (answer.structuredContent as { result: T }).result;
 
 describe('folder option', () => {
-  const runId = `folder${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+  const runId = `ci-folder-${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
   const store = path.resolve('.tmp', `folder-${process.pid}`);
-  const parentName = `Test ${runId}`;
-  const childName = `Child ${runId}`;
+  const parentName = `${runId} parent`;
+  const childName = `${runId} child`;
   const messages: string[] = [];
   const folders: string[] = [];
   let graph: Client;
@@ -43,18 +44,22 @@ describe('folder option', () => {
     };
     const parent = await newFolder('/me/mailFolders', parentName);
     const child = await newFolder(`/me/mailFolders/${parent}/childFolders`, childName);
-    const inTrash = await newFolder('/me/mailFolders/deleteditems/childFolders', `Trash ${runId}`);
+    const inTrash = await newFolder('/me/mailFolders/deleteditems/childFolders', `${runId} in trash`);
     const places = { inbox: 'inbox', 'inbox two': 'inbox', 'inbox three': 'inbox', drafts: 'drafts', spam: 'junkemail', trash: 'deleteditems', child, 'in trash': inTrash };
     for (const [name, folder] of Object.entries(places)) {
-      const created = await graph.api(`/me/mailFolders/${folder}/messages`).post({ subject: `${runId} ${name}`, isRead: false, categories: [`Category ${name}`], body: { contentType: 'Text', content: name } });
+      const created = await graph.api(`/me/mailFolders/${folder}/messages`).post({ subject: `${runId} ${name}`, isRead: false, categories: [`ci-category ${name}`], body: { contentType: 'Text', content: name } });
       messages.push(created.id);
     }
   });
 
   after(async () => {
-    await rm(store, { recursive: true, force: true });
-    for (const id of messages) await graph.api(`/me/messages/${encodeURIComponent(id)}`).delete();
-    for (const id of folders.reverse()) await graph.api(`/me/mailFolders/${encodeURIComponent(id)}`).delete();
+    const failures: unknown[] = [];
+    const attempt = (work: Promise<unknown>) => work.catch((error) => failures.push(error));
+    await attempt(rm(store, { recursive: true, force: true }));
+    for (const id of messages) await attempt(graph.api(`/me/messages/${encodeURIComponent(id)}`).delete());
+    // A folder goes before the folder that holds it
+    for (const id of [...folders].reverse()) await attempt(graph.api(`/me/mailFolders/${encodeURIComponent(id)}`).delete());
+    throwFailures('folder cleanup failed', failures);
   });
 
   const run = async (input: Partial<Input>): Promise<Found> => resultOf<Found>(await search({ pageSize: 50, fields: 'id,subject', shape: 'objects', contentType: 'text', excludeThreadHistory: false, ...input } as Input, createExtra()));
@@ -124,6 +129,6 @@ describe('folder option', () => {
     const csv = await readFile(fileURLToPath(result.uri), 'utf8');
     assert.ok(csv.includes(`${runId} inbox two`));
     assert.ok(!csv.includes(`${runId} drafts`));
-    assert.ok(csv.includes('"Category inbox two"'), 'the labels column holds the categories');
+    assert.ok(csv.includes('"ci-category inbox two"'), 'the labels column holds the categories');
   });
 });

@@ -55,7 +55,7 @@ const successArraysBranchSchema = z.object({
 const outputSchema = z.union([successObjectsBranchSchema, successArraysBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Search Outlook messages using structured query objects with flexible field selection. Searches only the inbox unless folder is set. A pageSize or fields changed alongside a pageToken has no effect, because the token carries the next-page link that governs the page.',
+  description: 'Search Outlook messages using structured query objects with flexible field selection. Searches the inbox unless the user names another folder. A pageSize or fields changed alongside a pageToken has no effect, because the token carries the next-page link that governs the page.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,
