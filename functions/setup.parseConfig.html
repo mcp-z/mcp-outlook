@@ -14,37 +14,48 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="parseconfig"><span class="tsd-kind-call-signature">parseConfig</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">args</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">env</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/ServerConfig.html" class="tsd-signature-type tsd-kind-interface">ServerConfig</a><a href="#parseconfig" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="parseconfig"><span class="tsd-kind-call-signature">parseConfig</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">args</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">env</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../types/ServerConfig.html" class="tsd-signature-type tsd-kind-type-alias">ServerConfig</a><a href="#parseconfig" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Parse Outlook server configuration from CLI arguments and environment.</p>
 <p>CLI Arguments (all optional):</p>
 <ul>
 <li>--auth=<mode>          Authentication mode (default: loopback-oauth)
-Modes: loopback-oauth, device-code, dcr</li>
+Modes: loopback-oauth, device-code, authorization-server</li>
 <li>--headless             Disable browser auto-open, return auth URL instead</li>
-<li>--redirect-uri=<uri>   OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.</li>
+<li>--redirect-uri=<uri>   OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=authorization-server.</li>
 <li>--tenant-id=<id>       Microsoft tenant ID (overrides MS_TENANT_ID env var)</li>
-<li>--dcr-store-uri=<uri>  DCR client storage URI (default: .mcp-z/dcr.json)</li>
+<li>--authorization-server-url=<url>       Authorization server issuer URL (required for --auth=authorization-server)</li>
+<li>--authorization-server-client-id=<id>  This server's client ID at the authorization server (required for --auth=authorization-server)</li>
+<li>--authorization-server-audience=<aud>  Expected <code>aud</code> claim when it differs from this server's URL (optional)</li>
+<li>--token-exchange-url=<url>             Token exchange endpoint override (optional)</li>
+<li>--token-exchange-params=<params>       Form-encoded token exchange parameters (optional)</li>
+<li>--token-exchange-token-field=<name>    Form field carrying the MCP token (optional, default: subject_token)</li>
 <li>--port=<port>          Enable HTTP transport on specified port</li>
 <li>--stdio                Enable stdio transport (default if no port)</li>
 <li>--log-level=<level>    Logging level (default: info)</li>
 <li>--resource-store-uri=<uri>    Resource store URI for CSV file storage (default: .mcp-z/mcp-outlook/files beside the nearest .mcp.json, else ~/.mcp-z/mcp-outlook/files)</li>
-<li>--base-url=<url>       Base URL for HTTP file serving (default: <a href="http://localhost">http://localhost</a> for HTTP transports). Over HTTP a non-loopback address needs --auth=dcr.</li>
+<li>--base-url=<url>       Base URL for HTTP file serving (default: <a href="http://localhost">http://localhost</a> for HTTP transports). Over HTTP a non-loopback address needs --auth=authorization-server.</li>
 </ul>
 <p>Environment Variables:</p>
 <ul>
-<li>MS_CLIENT_ID           OAuth client ID (REQUIRED)</li>
-<li>MS_TENANT_ID           Microsoft tenant ID (REQUIRED)</li>
+<li>MS_CLIENT_ID           OAuth client ID (REQUIRED for loopback-oauth / device-code)</li>
+<li>MS_TENANT_ID           Microsoft tenant ID (REQUIRED for loopback-oauth / device-code)</li>
 <li>MS_CLIENT_SECRET       OAuth client secret (optional)</li>
 <li>AUTH_MODE              Default authentication mode (optional)</li>
 <li>HEADLESS               Disable browser auto-open (optional)</li>
-<li>DCR_STORE_URI          DCR storage URI (optional, same as --dcr-store-uri)</li>
+<li>AUTHORIZATION_SERVER_URL           Authorization server issuer URL (for --auth=authorization-server)</li>
+<li>AUTHORIZATION_SERVER_CLIENT_ID     Client ID at the authorization server (for --auth=authorization-server)</li>
+<li>AUTHORIZATION_SERVER_CLIENT_SECRET Client secret at the authorization server (REQUIRED for --auth=authorization-server; env only)</li>
+<li>AUTHORIZATION_SERVER_AUDIENCE      Optional expected <code>aud</code> claim</li>
+<li>TOKEN_EXCHANGE_URL                 Optional token exchange endpoint override</li>
+<li>TOKEN_EXCHANGE_PARAMS              Optional form-encoded token exchange parameters</li>
+<li>TOKEN_EXCHANGE_TOKEN_FIELD         Optional form field carrying the MCP token</li>
 <li>TOKEN_STORE_URI        Token storage URI (optional)</li>
 <li>PORT                   Default HTTP port (optional)</li>
 <li>LOG_LEVEL              Default logging level (optional)</li>
 <li>RESOURCE_STORE_URI            Resource store URI (optional, file://)</li>
-<li>REDIRECT_URI           Default OAuth redirect URI (optional, same as --redirect-uri). Over HTTP a non-loopback address needs --auth=dcr.</li>
-<li>BASE_URL               Base URL for HTTP file serving (optional). Over HTTP a non-loopback address needs --auth=dcr.</li>
+<li>REDIRECT_URI           Default OAuth redirect URI (optional, same as --redirect-uri). Over HTTP a non-loopback address needs --auth=authorization-server.</li>
+<li>BASE_URL               Base URL for HTTP file serving (optional). Over HTTP a non-loopback address needs --auth=authorization-server.</li>
 </ul>
 <p>OAuth Scopes (from constants.ts):
 openid profile offline_access <a href="https://graph.microsoft.com/User.Read">https://graph.microsoft.com/User.Read</a> <a href="https://graph.microsoft.com/Mail.ReadWrite">https://graph.microsoft.com/Mail.ReadWrite</a> <a href="https://graph.microsoft.com/Mail.Send">https://graph.microsoft.com/Mail.Send</a> <a href="https://graph.microsoft.com/MailboxSettings.ReadWrite">https://graph.microsoft.com/MailboxSettings.ReadWrite</a></p>
@@ -54,9 +65,9 @@ openid profile offline_access <a href="https://graph.microsoft.com/User.Read">ht
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">args</span>: <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></span></li>
 <li><span><span class="tsd-kind-parameter">env</span>: <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">&gt;</span></span></li></ul></div>
-<h4 class="tsd-returns-title">Returns <a href="../interfaces/ServerConfig.html" class="tsd-signature-type tsd-kind-interface">ServerConfig</a></h4><aside class="tsd-sources">
+<h4 class="tsd-returns-title">Returns <a href="../types/ServerConfig.html" class="tsd-signature-type tsd-kind-type-alias">ServerConfig</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/mcp-z/mcp-outlook/blob/4f0ef605523d03d347fb4f5a4b804198545ba125/src/setup/config.ts#L54">setup/config.ts:54</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/mcp-z/mcp-outlook/blob/6e9a8587ff4fafaa68357e0adada7c6afed017e7/src/setup/config.ts#L64">setup/config.ts:64</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
