@@ -25,7 +25,8 @@ export function encodeNextPageToken(params: { link?: string; offset: number; mod
   return `${PREFIX}${Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')}`;
 }
 
-export function decodeNextPageToken(token: string | undefined): DecodeNextPageTokenResult {
+/** `path` is the message collection being read; without it, the message list of the whole mailbox. */
+export function decodeNextPageToken(token: string | undefined, path?: string): DecodeNextPageTokenResult {
   if (!token) return { offset: 0 };
 
   if (!token.startsWith(PREFIX)) {
@@ -38,7 +39,7 @@ export function decodeNextPageToken(token: string | undefined): DecodeNextPageTo
     const { link, offset, mode } = parsed;
     if (link !== undefined && (typeof link !== 'string' || link === '')) throw new Error('invalid link');
     // A caller hands the token back, so its link must be one this server issued: checkNextLink returns exactly what it was given.
-    if (typeof link === 'string' && checkNextLink(`${GRAPH_V1}${link}`) !== link) throw new Error('link was not issued by this server');
+    if (typeof link === 'string' && checkNextLink(`${GRAPH_V1}${link}`, path) !== link) throw new Error('link was not issued by this server');
     if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0) throw new Error('invalid offset');
     return {
       ...(typeof link === 'string' && { link }),
@@ -46,6 +47,6 @@ export function decodeNextPageToken(token: string | undefined): DecodeNextPageTo
       ...(typeof mode === 'string' && { mode }),
     };
   } catch {
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Invalid pageToken');
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, 'Invalid pageToken; pass the same folder as in the call that returned it, or repeat the search without pageToken');
   }
 }

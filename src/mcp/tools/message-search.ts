@@ -10,9 +10,11 @@ import type * as MicrosoftGraph from '@microsoft/microsoft-graph-types';
 import { z } from 'zod';
 import { needsBody } from '../../email/querying/client-filter.ts';
 import { executeQuery as executeOutlookQuery } from '../../email/querying/execute-query.ts';
+import { DEFAULT_FOLDER, FolderSchema, ResultFolderSchema, resolveFolder } from '../../email/querying/mail-folder.ts';
 import { InvalidQueryError, OutlookQueryParameterSchema, parseOutlookQueryParameter } from '../../schemas/outlook-query-schema.ts';
 
 const inputSchema = z.object({
+  folder: FolderSchema,
   query: OutlookQueryParameterSchema.optional().describe('Structured query object or JSON string for filtering messages. Use query-syntax prompt for reference and kqlQuery for KQL syntax.'),
   fields: createFieldsSchema({
     availableFields: EMAIL_FIELDS,
@@ -34,6 +36,7 @@ const inputSchema = z.object({
 const successObjectsBranchSchema = z.object({
   type: z.literal('success'),
   shape: z.literal('objects'),
+  folder: ResultFolderSchema,
   items: z.array(EmailDetailSchema).describe('Matching email messages'),
   nextPageToken: z.string().optional().describe('Token for fetching next page of results'),
 });
@@ -41,6 +44,7 @@ const successObjectsBranchSchema = z.object({
 const successArraysBranchSchema = z.object({
   type: z.literal('success'),
   shape: z.literal('arrays'),
+  folder: ResultFolderSchema,
   columns: z.array(z.string()).describe('Column names in canonical order'),
   rows: z.array(z.array(z.unknown())).describe('Row data matching column order'),
   nextPageToken: z.string().optional().describe('Token for fetching next page of results'),
@@ -51,7 +55,7 @@ const successArraysBranchSchema = z.object({
 const outputSchema = z.union([successObjectsBranchSchema, successArraysBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Search Outlook messages using structured query objects with flexible field selection. A pageSize or fields changed alongside a pageToken has no effect, because the token carries the next-page link that governs the page.',
+  description: 'Search Outlook messages using structured query objects with flexible field selection. Searches only the inbox unless folder is set. A pageSize or fields changed alongside a pageToken has no effect, because the token carries the next-page link that governs the page.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,
@@ -61,7 +65,7 @@ const config = {
 export type Input = z.infer<typeof inputSchema>;
 export type Output = z.infer<typeof outputSchema>;
 
-async function handler({ query, pageSize = 50, pageToken, fields, shape = 'arrays', contentType, excludeThreadHistory }: Input, extra: EnrichedExtra): Promise<CallToolResult> {
+async function handler({ folder = DEFAULT_FOLDER, query, pageSize = 50, pageToken, fields, shape = 'arrays', contentType, excludeThreadHistory }: Input, extra: EnrichedExtra): Promise<CallToolResult> {
   const logger = extra.logger;
 
   try {
@@ -71,6 +75,7 @@ async function handler({ query, pageSize = 50, pageToken, fields, shape = 'array
     const includeBody = requestedFields === 'all' || requestedFields.has('body') || needsBodyContent;
 
     logger.info('outlook.search called with', {
+      folder,
       query: parsedQuery,
       pageSize,
       pageToken: pageToken ? '[provided]' : undefined,
@@ -81,12 +86,14 @@ async function handler({ query, pageSize = 50, pageToken, fields, shape = 'array
     const graph = Client.initWithMiddleware({
       authProvider: extra.authContext.auth,
     });
+    const mailFolder = await resolveFolder(graph, folder);
     const started = Date.now();
     const exec = await executeOutlookQuery(
       graph,
       parsedQuery,
       {
         logger,
+        folder: mailFolder,
         pageSize,
         ...(pageToken ? { pageToken } : {}),
         includeBody,
@@ -167,12 +174,14 @@ async function handler({ query, pageSize = 50, pageToken, fields, shape = 'array
         ? {
             type: 'success' as const,
             shape: 'arrays' as const,
+            folder: mailFolder.name,
             ...toColumnarFormat(filteredItems, requestedFields, EMAIL_FIELDS),
             ...(metadataObj?.nextPageToken && { nextPageToken: metadataObj.nextPageToken }),
           }
         : {
             type: 'success' as const,
             shape: 'objects' as const,
+            folder: mailFolder.name,
             items: filteredItems,
             ...(metadataObj?.nextPageToken && { nextPageToken: metadataObj.nextPageToken }),
           };

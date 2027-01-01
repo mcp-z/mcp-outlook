@@ -13,6 +13,7 @@ import { stringify } from 'csv-stringify/sync';
 import { type FileHandle, open, unlink } from 'fs/promises';
 import { z } from 'zod';
 import { executeQuery as executeOutlookQuery } from '../../email/querying/execute-query.ts';
+import { DEFAULT_FOLDER, FolderSchema, ResultFolderSchema, resolveFolder } from '../../email/querying/mail-folder.ts';
 import { cutToMaxItems } from '../../email/querying/paging-decisions.ts';
 import { InvalidQueryError, OutlookQueryParameterSchema, parseOutlookQueryParameter } from '../../schemas/outlook-query-schema.ts';
 import type { StorageExtra } from '../../types.ts';
@@ -22,6 +23,7 @@ const DEFAULT_MAX_ITEMS = 10000;
 const MAX_EXPORT_ITEMS = 50000;
 
 const ExportResultSchema = z.object({
+  folder: ResultFolderSchema,
   uri: z.string().describe('File URI (file:// or http://)'),
   filename: z.string().describe('Stored filename'),
   rowCount: z.number().describe('Number of messages exported'),
@@ -29,6 +31,7 @@ const ExportResultSchema = z.object({
 });
 
 const inputSchema = z.object({
+  folder: FolderSchema,
   query: OutlookQueryParameterSchema.optional().describe('Structured query object or JSON string for filtering messages. Use query-syntax prompt for reference and kqlQuery for KQL syntax.'),
   maxItems: z.number().int().positive().max(MAX_EXPORT_ITEMS).default(DEFAULT_MAX_ITEMS).describe(`Maximum messages to export (default: ${DEFAULT_MAX_ITEMS}, max: ${MAX_EXPORT_ITEMS})`),
   filename: z.string().trim().min(1).default('outlook-messages.csv').describe('Output filename (default: outlook-messages.csv)'),
@@ -45,7 +48,7 @@ const successBranchSchema = ExportResultSchema.extend({
 const outputSchema = z.discriminatedUnion('type', [successBranchSchema, AuthRequiredBranchSchema]);
 
 const config = {
-  description: 'Export Outlook messages to CSV with streaming pagination. Returns file URI. Use query-syntax prompt for query reference.',
+  description: 'Export Outlook messages to CSV with streaming pagination. Exports only the inbox unless folder is set. Returns file URI. Use query-syntax prompt for query reference.',
   inputSchema: inputSchema,
   outputSchema: z.object({
     result: outputSchema,
@@ -63,9 +66,9 @@ export type Output = z.infer<typeof outputSchema>;
  * - Write CSV header immediately
  * - Append rows as batches arrive
  * - Delete partial file on error
- * - NO RETRIES (fail fast on error)
+ * - The Graph client waits when Microsoft asks for it; any other error fails the whole export
  */
-async function handler({ query, maxItems, filename, contentType, excludeThreadHistory }: Input, extra: EnrichedExtra & StorageExtra): Promise<CallToolResult> {
+async function handler({ folder = DEFAULT_FOLDER, query, maxItems, filename, contentType, excludeThreadHistory }: Input, extra: EnrichedExtra & StorageExtra): Promise<CallToolResult> {
   const logger = extra.logger;
   const { storageContext } = extra;
   const { transport, resourceStoreUri, baseUrl } = storageContext;
@@ -84,6 +87,7 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
     const parsedQuery = parseOutlookQueryParameter(query);
 
     logger.info('outlook.messages.export-csv called', {
+      folder,
       query: parsedQuery,
       maxItems,
       filename,
@@ -100,8 +104,10 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
     const headerLine = stringify([csvHeaders], { header: false, quoted: true, quote: '"', escape: '"' });
     await handle.appendFile(headerLine, 'utf-8');
 
+    const mailFolder = await resolveFolder(graph, folder);
+
     // Internal pagination loop - append to CSV with each batch
-    // NO RETRIES: If any error occurs, fail the whole operation and clean up
+    // If any error occurs, fail the whole operation and clean up
     let totalRows = 0;
     let nextPageToken: string | undefined;
     let truncated = false;
@@ -132,6 +138,7 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
         parsedQuery,
         {
           logger,
+          folder: mailFolder,
           pageSize,
           ...(nextPageToken !== undefined && { pageToken: nextPageToken }),
           includeBody: true, // Always include body for CSV export
@@ -212,8 +219,8 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
         hasMore: Boolean(nextPageToken),
       });
 
-      // Exit if no more results or reached maxItems
-      if (!nextPageToken || exec.items.length === 0) {
+      // A page can be empty while more pages follow, so only a missing token ends the export
+      if (!nextPageToken) {
         break;
       }
     }
@@ -241,6 +248,7 @@ async function handler({ query, maxItems, filename, contentType, excludeThreadHi
 
     const result: Output = {
       type: 'success' as const,
+      folder: mailFolder.name,
       uri,
       filename: storedName,
       rowCount: totalRows,

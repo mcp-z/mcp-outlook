@@ -78,7 +78,7 @@ export const OutlookQuerySchema = z.lazy(() =>
       label: z
         .union([z.string().min(1), FieldOperatorSchema])
         .optional()
-        .describe('Filter by user-created categories (case-sensitive). Use outlook-categories-list to see available categories'),
+        .describe('Filter by user-created categories (case-sensitive), within the chosen folder. A category is not a folder: use the folder option for folders. Use categories-list to see available categories'),
 
       // Message importance level - Outlook-specific property
       importance: z.enum(['high', 'normal', 'low']).optional().describe('Filter by message importance level (high, normal, low)'),

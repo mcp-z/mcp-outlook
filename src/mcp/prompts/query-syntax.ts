@@ -14,6 +14,14 @@ export default function createPrompt() {
             type: 'text' as const,
             text: `# Outlook Query Syntax Reference
 
+## Folder
+\`folder\` is a separate option of message-search and messages-export-csv, next to \`query\`. The default is \`inbox\`: without it, only inbox messages are returned.
+- \`inbox\`, \`sent\`, \`drafts\`, \`spam\`, \`trash\`
+- \`all\`: the whole mailbox except spam and trash
+- The name of an Outlook folder
+
+The query filters within the folder. A category is not a folder: use \`label\` in the query for categories.
+
 ## Logical Operators
 - \`$and\`: Array of conditions that ALL must match
 - \`$or\`: Array of conditions where ANY must match

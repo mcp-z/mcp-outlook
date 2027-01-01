@@ -60,6 +60,7 @@ describe('message_search', () => {
     it('returns columnar format when shape is arrays', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: {},
           pageSize: 5,
           fields: 'id,subject,from',
@@ -90,7 +91,7 @@ describe('message_search', () => {
     it('search returns structured content (or structured error) without throwing', async () => {
       // Use scoped query to avoid large result sets from entire mailbox
       const uniqueQuery = { subject: `test${safeRunId}` };
-      const result = await handler({ query: uniqueQuery, pageSize: 5, pageToken: undefined, fields: 'id', shape: 'objects', contentType: 'text', excludeThreadHistory: false } as Input, createExtra());
+      const result = await handler({ folder: 'all', query: uniqueQuery, pageSize: 5, pageToken: undefined, fields: 'id', shape: 'objects', contentType: 'text', excludeThreadHistory: false } as Input, createExtra());
 
       assert.ok(result, 'should return result');
       assert.ok(Array.isArray(result.content), 'expected content array for success response');
@@ -157,6 +158,7 @@ describe('message_search', () => {
     async function assertFound(query: Input['query']) {
       const result = await handler(
         {
+          folder: 'all',
           query,
           pageSize: 5,
           fields: 'id,subject',
@@ -211,6 +213,7 @@ describe('message_search', () => {
       const uniqueQuery = { subject: `test${safeRunId}` };
       const result = await handler(
         {
+          folder: 'all',
           query: uniqueQuery,
           pageSize: 5,
           shape: 'objects',
@@ -266,6 +269,7 @@ describe('message_search', () => {
       const uniqueQuery = { subject: `test${safeRunId}` };
       const result = await handler(
         {
+          folder: 'all',
           query: uniqueQuery,
           pageSize: 5,
           fields: 'id,subject,from,body',
@@ -302,6 +306,7 @@ describe('message_search', () => {
       const uniqueQuery = { subject: `test${safeRunId}` };
       const result = await handler(
         {
+          folder: 'all',
           query: uniqueQuery,
           pageSize: 5,
           fields: 'id',
@@ -341,6 +346,7 @@ describe('message_search', () => {
       // Get first page with minimal fields
       const firstPage = await handler(
         {
+          folder: 'all',
           query: uniqueQuery,
           pageSize: 3,
           fields: 'id',
@@ -365,6 +371,7 @@ describe('message_search', () => {
           // Get second page with minimal fields
           const secondPage = await handler(
             {
+              folder: 'all',
               query: uniqueQuery,
               pageSize: 3,
               pageToken: firstBranch.nextPageToken,
@@ -409,6 +416,7 @@ describe('message_search', () => {
       // Test with multiple fields
       const resultTrue = await handler(
         {
+          folder: 'all',
           query: uniqueQuery,
           pageSize: 5,
           fields: 'id,subject,from,body',
@@ -434,6 +442,7 @@ describe('message_search', () => {
       // Test with minimal fields
       const resultFalse = await handler(
         {
+          folder: 'all',
           query: uniqueQuery,
           pageSize: 5,
           fields: 'id',
@@ -470,7 +479,7 @@ describe('message_search', () => {
       ["a $search on subject 'test' ($skiptoken links)", { subject: 'test' }],
     ] as const) {
       it(`pages ${label} at page size 3 with no repeated ids`, async () => {
-        const input = { ...(query && { query }), pageSize: 3, fields: 'id', shape: 'objects', contentType: 'text', excludeThreadHistory: false } as Input;
+        const input = { folder: 'all', ...(query && { query }), pageSize: 3, fields: 'id', shape: 'objects', contentType: 'text', excludeThreadHistory: false } as Input;
 
         const firstPage = await handler(input, createExtra());
         const first = (firstPage.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
@@ -498,6 +507,7 @@ describe('message_search', () => {
       // Use a scoped query to avoid large result sets from the mailbox
       const uniqueQuery = { subject: `test${safeRunId}` };
       const result = await testHandler({
+        folder: 'all',
         query: uniqueQuery,
         pageSize: 10,
         fields: 'id',
@@ -538,6 +548,7 @@ describe('message_search', () => {
       // This tests both scoped querying and hyphenated term handling
       const hyphenatedQuery = { text: { $any: [`test-${safeRunId}`, 'no-reply'] } };
       const result = await testHandler({
+        folder: 'all',
         query: hyphenatedQuery,
         pageSize: 10,
         fields: 'id',
@@ -597,6 +608,7 @@ describe('message_search', () => {
       let returnedItems: ItemWithId[] = [];
       try {
         const toolRes = await testHandler({
+          folder: 'all',
           query,
           pageSize: 10,
           fields: 'id,subject,from,date,snippet',
@@ -653,6 +665,7 @@ describe('message_search', () => {
         // First do a search to find any message
         const initialSearch = await handler(
           {
+            folder: 'all',
             query: { from: testAccountEmail },
             pageSize: 1,
             fields: 'id,subject,from,body',
@@ -689,6 +702,7 @@ describe('message_search', () => {
         // Test search with fields: "id" only
         const searchMinimal = await handler(
           {
+            folder: 'all',
             query: { from: testAccountEmail },
             pageSize: 1,
             fields: 'id',
@@ -766,6 +780,7 @@ describe('message_search', () => {
       // Get response with full data
       const withDataResult = await handler(
         {
+          folder: 'all',
           query,
           pageSize,
           fields: 'id,subject,from,body',
@@ -779,6 +794,7 @@ describe('message_search', () => {
       // Get response without data
       const withoutDataResult = await handler(
         {
+          folder: 'all',
           query,
           pageSize,
           fields: 'id',
@@ -836,6 +852,7 @@ describe('message_search', () => {
     it('handles Graph API $select optimization with fields: "id"', async () => {
       const result = await handler(
         {
+          folder: 'all',
           query: { subject: `test${runId}` },
           pageSize: 10,
           fields: 'id',
@@ -874,6 +891,7 @@ describe('message_search', () => {
       for (const testCase of testCases) {
         const result = await handler(
           {
+            folder: 'all',
             query: { subject: `test${runId}` },
             pageSize: 5,
             fields: testCase.fields,
@@ -1014,6 +1032,7 @@ describe('message_search', () => {
       it('subject field finds messages with keyword ALICE', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { text: 'ALICE' },
             pageSize: 10,
             fields: 'id,subject',
@@ -1034,6 +1053,7 @@ describe('message_search', () => {
       it('subject field finds messages with keyword BOB', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { text: 'BOB' },
             pageSize: 10,
             fields: 'id,subject',
@@ -1054,6 +1074,7 @@ describe('message_search', () => {
       it('body field finds messages containing "review"', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { body: 'review' },
             pageSize: 10,
             fields: 'id,subject,body',
@@ -1076,6 +1097,7 @@ describe('message_search', () => {
       it('subject.$any operator finds messages matching any keyword', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { text: { $any: ['BOB', 'CHARLIE'] } },
             pageSize: 10,
             fields: 'id,subject',
@@ -1096,6 +1118,7 @@ describe('message_search', () => {
       it('subject.$all operator finds messages matching all keywords', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { text: { $all: ['ALICE', 'Report'] } },
             pageSize: 10,
             fields: 'id,subject',
@@ -1116,6 +1139,7 @@ describe('message_search', () => {
       it('subject.$none operator excludes messages with keywords', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: {
               $and: [{ subject: 'ALICE' }, { subject: { $none: ['ALICE Status'] } }],
             },
@@ -1142,6 +1166,7 @@ describe('message_search', () => {
       it('$and operator combines multiple conditions', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: {
               $and: [{ text: 'BOB' }, { body: 'Payment' }],
             },
@@ -1164,6 +1189,7 @@ describe('message_search', () => {
       it('$or operator finds messages matching any condition', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: {
               $or: [{ text: 'CHARLIE' }, { text: 'DAVE' }],
             },
@@ -1186,6 +1212,7 @@ describe('message_search', () => {
       it('$not operator excludes matching messages', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: {
               $and: [{ subject: 'ALICE' }, { $not: { subject: 'ALICE Report Meeting' } }],
             },
@@ -1212,6 +1239,7 @@ describe('message_search', () => {
       it('finds high importance messages', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { importance: 'high' },
             pageSize: 10,
             fields: 'id,subject,importance',
@@ -1232,6 +1260,7 @@ describe('message_search', () => {
       it('finds messages in specific category', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: { label: 'Red category' },
             pageSize: 10,
             fields: 'id,subject,categories',
@@ -1252,6 +1281,7 @@ describe('message_search', () => {
       it('complex query: ALICE messages that are NOT high importance', async () => {
         const result = await comprehensiveMessageSearchHandler(
           {
+            folder: 'all',
             query: {
               $and: [{ text: 'ALICE' }, { $not: { importance: 'high' } }],
             },
@@ -1282,6 +1312,7 @@ describe('message_search', () => {
       try {
         await handler(
           {
+            folder: 'all',
             query: invalidQuery,
             pageSize: 5,
             shape: 'objects',
@@ -1307,6 +1338,7 @@ describe('message_search', () => {
       try {
         const result = await handler(
           {
+            folder: 'all',
             query: impossibleQuery,
             pageSize: 10,
             shape: 'objects',
@@ -1337,6 +1369,7 @@ describe('message_search', () => {
 
       const result = await handler(
         {
+          folder: 'all',
           query: emptyQuery,
           pageSize: 5,
           fields: 'id,subject,from,date',
@@ -1366,6 +1399,7 @@ describe('message_search', () => {
       try {
         await handler(
           {
+            folder: 'all',
             query: malformedDateQuery,
             pageSize: 5,
             shape: 'objects',
@@ -1385,6 +1419,7 @@ describe('message_search', () => {
       // Request very specific fields and verify ONLY those are returned
       const result = await handler(
         {
+          folder: 'all',
           query: {},
           pageSize: 1,
           fields: 'id,subject',

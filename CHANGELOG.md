@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.8.0] - 2027-01-01
+
+### Added
+
+- `message-search` and `messages-export-csv` have a `folder` option: `inbox`, `sent`, `drafts`, `spam`, `trash`, `all` (the whole mailbox except spam and trash), or the name of an Outlook folder. The result names the folder that was read.
+
+### Changed
+
+- Both tools read only the inbox unless `folder` is set. Before, they read the whole mailbox.
+
+### Fixed
+
+- A text search combined with `isRead`, `hasAttachment`, `importance`, `categories` or `label` found nothing, because those fields were not requested from Microsoft Graph.
+- The `labels` column of a CSV export was always empty.
+- An export could stop early when a page had no messages and more pages came after it.
+
 ## [2.7.2] - 2027-01-01
 
 ### Security

@@ -66,6 +66,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
     // Export with minimal query (limit to 1 message for speed)
     const result = await exportCsvHandler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-dir-creation.csv',
@@ -101,6 +102,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await exportCsvHandler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-existing-dir.csv',
@@ -144,6 +146,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await nestedHandler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-nested-dirs.csv',
@@ -181,6 +184,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await exportCsvHandler(
       {
+        folder: 'all',
         query: { from: 'noreply' }, // Common sender for testing
         maxItems: 5,
         filename: 'test-csv-content.csv',
@@ -258,6 +262,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
     // Export with minimal query
     const result = await exportCsvHandler(
       {
+        folder: 'all',
         query: {},
         maxItems: 1,
         filename: 'test-uri-format.csv',
@@ -295,6 +300,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
       // Query that should match no messages
       const result = await exportCsvHandler(
         {
+          folder: 'all',
           query: { from: `nonexistent-${Date.now()}@invalid-domain.com` },
           maxItems: 10,
           filename: 'test-empty-results.csv',
@@ -325,6 +331,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
       try {
         await exportCsvHandler(
           {
+            folder: 'all',
             query: { invalidField: 'test' },
             maxItems: 5,
             filename: 'test-invalid-query.csv',
@@ -346,6 +353,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
       // Export with very restrictive query
       const result = await exportCsvHandler(
         {
+          folder: 'all',
           query: { date: { $gte: '2099-01-01', $lt: '2099-01-02' } }, // Future date
           maxItems: 1,
           filename: 'test-minimal-data.csv',
@@ -381,6 +389,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
     it('handles maxItems=0 edge case', async () => {
       const result = await exportCsvHandler(
         {
+          folder: 'all',
           query: {},
           maxItems: 0,
           filename: 'test-max-items-zero.csv',
@@ -412,6 +421,7 @@ describe('Outlook messages export CSV tool (directory creation)', () => {
       try {
         await exportCsvHandler(
           {
+            folder: 'all',
             query: { date: { $gte: 'invalid-date', $lt: 'also-invalid' } },
             maxItems: 5,
             filename: 'test-malformed-date.csv',
@@ -453,7 +463,7 @@ describe('Outlook messages export CSV tool (paging)', () => {
   });
 
   it('exports maxItems 51 across two pages and reports truncated', async () => {
-    const result = await exportCsvHandler({ maxItems: 51, filename: 'test-paging.csv', contentType: 'text', excludeThreadHistory: false } as Input, createExtra(storageContext));
+    const result = await exportCsvHandler({ folder: 'all', maxItems: 51, filename: 'test-paging.csv', contentType: 'text', excludeThreadHistory: false } as Input, createExtra(storageContext));
     const structured = (result.structuredContent as { result?: unknown } | undefined)?.result as Output | undefined;
     assert.strictEqual(structured?.type, 'success');
     assert.strictEqual(structured.rowCount, 51);

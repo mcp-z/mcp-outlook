@@ -2,6 +2,7 @@ import type { ExecutionResult } from '@mcp-z/email';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import type { OutlookQuery as QueryNode } from '../../schemas/outlook-query-schema.ts';
 import type { Logger } from '../../types.ts';
+import type { MailFolder } from './mail-folder.ts';
 import { searchMessages } from './search-execution.ts';
 
 export interface ExecuteQueryOptions {
@@ -11,6 +12,8 @@ export interface ExecuteQueryOptions {
   readonly maxPages?: number | null;
   readonly pageSize?: number;
   readonly pageToken?: string;
+  /** Without it, every message in the mailbox. */
+  readonly folder?: MailFolder;
   readonly timezone?: string;
   readonly abortSignal?: AbortSignal;
 }
@@ -21,7 +24,7 @@ export interface ExecuteQueryOptions {
  * Microsoft Graph errors are returned directly to the caller for actionable feedback.
  */
 export async function executeQuery<T>(graph: Client, query: QueryNode | undefined, options: ExecuteQueryOptions, transform: (item: unknown) => T): Promise<ExecutionResult<T>> {
-  const { logger, limit, includeBody, maxPages, pageSize, pageToken } = options;
+  const { logger, limit, includeBody, maxPages, pageSize, pageToken, folder } = options;
 
   // Single execution - direct query to Microsoft Graph API
   logger.info('executeQuery: executing direct Outlook query');
@@ -34,6 +37,7 @@ export async function executeQuery<T>(graph: Client, query: QueryNode | undefine
       maxPages: maxPages ?? null,
       pageSize: pageSize ?? 50,
       pageToken: pageToken ?? undefined,
+      ...(folder && { folder }),
       logger,
     });
 

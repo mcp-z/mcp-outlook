@@ -108,7 +108,7 @@ describe('pagination-token', () => {
         (error: unknown) => {
           assert.ok(error instanceof ProtocolError);
           assert.strictEqual(error.code, ProtocolErrorCode.InvalidParams);
-          assert.strictEqual(error.message, 'Invalid pageToken');
+          assert.match(error.message, /^Invalid pageToken/);
           return true;
         }
       );
@@ -130,7 +130,7 @@ describe('pagination-token', () => {
         (error: unknown) => {
           assert.ok(error instanceof ProtocolError);
           assert.strictEqual(error.code, ProtocolErrorCode.InvalidParams);
-          assert.strictEqual(error.message, 'Invalid pageToken');
+          assert.match(error.message, /^Invalid pageToken/);
           return true;
         }
       );

@@ -76,6 +76,16 @@ describe('checkNextLink', () => {
     }
   });
 
+  it('accepts a folder link as Graph writes it, and refuses one of another folder', () => {
+    const link = "/me/mailFolders('inbox')/messages?$skip=10";
+    assert.strictEqual(checkNextLink(`https://graph.microsoft.com/v1.0${link}`, '/me/mailFolders/inbox/messages'), link);
+    assert.strictEqual(checkNextLink("https://graph.microsoft.com/v1.0/me/mailFolders('AAMk%3D')/messages", '/me/mailFolders/AAMk%3D/messages'), "/me/mailFolders('AAMk%3D')/messages");
+    for (const other of ["/me/mailFolders('drafts')/messages", "/me/mailFolders('inbox')/childFolders", "/users/x/mailFolders('inbox')/messages", '/me/messages', "/me/mailFolders('inbox')/messages/x"]) {
+      assert.throws(() => checkNextLink(`https://graph.microsoft.com/v1.0${other}`, '/me/mailFolders/inbox/messages'), ProtocolError);
+    }
+    refused(`https://graph.microsoft.com/v1.0${link}`, /path/);
+  });
+
   it('refuses an attachments link when no path is given', () => {
     refused('https://graph.microsoft.com/v1.0/me/messages/m1/attachments?$skip=10', /path \/v1\.0\/me\/messages\/m1\/attachments/);
   });

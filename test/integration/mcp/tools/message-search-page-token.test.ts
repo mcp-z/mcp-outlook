@@ -48,21 +48,23 @@ describe('message-search page token from the caller', () => {
   }
 
   const refused = (): Array<[string, string]> => [
-    ['another host', `https://127.0.0.1:${port}/v1.0/me/messages?$skip=3`],
+    ['another host', `https://127.0.0.1:${port}/v1.0/me/mailFolders/inbox/messages?$skip=3`],
     ['another host, bare', `https://127.0.0.1:${port}/steal`],
-    ['a private address', 'https://10.0.0.1/v1.0/me/messages?$skip=3'],
+    ['a private address', 'https://10.0.0.1/v1.0/me/mailFolders/inbox/messages?$skip=3'],
     ['a cloud metadata address', 'https://169.254.169.254/latest/meta-data'],
     ['another Graph path', '/me/drafts?$top=3'],
+    ['the whole mailbox instead of the folder', '/me/messages?$skip=3'],
+    ['another folder', "/me/mailFolders('sentitems')/messages?$skip=3"],
     ['another Graph user', '/users?$top=3'],
-    ['a dot-dot segment', '/me/messages/../../me/mailFolders'],
-    ['an encoded dot-dot segment', '/me/messages/%2e%2e/%2e%2e/users'],
-    ['a backslash', '/me/messages\\..\\users'],
-    ['a scheme-relative host', `//127.0.0.1:${port}/me/messages`],
-    ['a link with a fragment', '/me/messages?x=a#b'],
-    ['a link with a raw space', '/me/messages?x=a b'],
-    ['a link with a non-ASCII letter', '/me/messages?u=\u00fc'],
-    ['a link with a raw tab', '/me/messages?x=a\tb'],
-    ['an http link', `http://127.0.0.1:${port}/me/messages?$skip=3`],
+    ['a dot-dot segment', '/me/mailFolders/inbox/messages/../../me/mailFolders'],
+    ['an encoded dot-dot segment', '/me/mailFolders/inbox/messages/%2e%2e/%2e%2e/users'],
+    ['a backslash', '/me/mailFolders/inbox/messages\\..\\users'],
+    ['a scheme-relative host', `//127.0.0.1:${port}/me/mailFolders/inbox/messages`],
+    ['a link with a fragment', '/me/mailFolders/inbox/messages?x=a#b'],
+    ['a link with a raw space', '/me/mailFolders/inbox/messages?x=a b'],
+    ['a link with a non-ASCII letter', '/me/mailFolders/inbox/messages?u=\u00fc'],
+    ['a link with a raw tab', '/me/mailFolders/inbox/messages?x=a\tb'],
+    ['an http link', `http://127.0.0.1:${port}/me/mailFolders/inbox/messages?$skip=3`],
   ];
 
   for (const mode of [undefined, 'search', 'filter']) {

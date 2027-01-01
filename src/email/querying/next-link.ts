@@ -8,8 +8,17 @@ function refuse(reason: string): never {
   throw new ProtocolError(ProtocolErrorCode.InternalError, `Microsoft Graph returned a next-page link that cannot be followed (${reason}); results would be incomplete`);
 }
 
-// Graph may percent-encode an id differently from the request, so path segments are compared decoded.
-const segments = (pathname: string) => JSON.stringify(pathname.split('/').map(decodeURIComponent));
+// Graph may percent-encode an id differently from the request, and writes a folder as mailFolders('id'), so path segments are compared decoded and split.
+const segments = (pathname: string) =>
+  JSON.stringify(
+    pathname
+      .split('/')
+      .map(decodeURIComponent)
+      .flatMap((segment) => {
+        const folder = /^mailFolders\('(.+)'\)$/.exec(segment);
+        return folder ? ['mailFolders', folder[1]] : [segment];
+      })
+  );
 
 /**
  * Check an `@odata.nextLink` and return its path and query after the version (`/me/messages?...`),

@@ -3,6 +3,7 @@ import type { Message } from '@microsoft/microsoft-graph-types';
 import type { OutlookQuery as QueryNode } from '../../schemas/outlook-query-schema.ts';
 import type { Logger } from '../../types.ts';
 import { buildClientPredicate } from './client-filter.ts';
+import type { MailFolder } from './mail-folder.ts';
 import { checkNextLink } from './next-link.ts';
 import { decodeNextPageToken, encodeNextPageToken } from './pagination-token.ts';
 import { midPageToken, resumeCollection } from './paging-decisions.ts';
@@ -15,6 +16,8 @@ export interface OutlookSearchOptions {
   maxPages?: number | null;
   pageSize?: number;
   pageToken?: string | undefined;
+  /** Without it, every message in the mailbox. */
+  folder?: MailFolder;
   logger: Logger;
 }
 
@@ -24,7 +27,7 @@ export interface OutlookSearchResult {
 }
 
 export async function searchMessages(graph: Client, opts: OutlookSearchOptions): Promise<OutlookSearchResult> {
-  const { query, includeBody = false, pageSize = 50, pageToken, maxPages = null, logger } = opts;
+  const { query, includeBody = false, pageSize = 50, pageToken, maxPages = null, folder, logger } = opts;
 
   const graphPlan = query
     ? toGraphFilter(query)
@@ -34,7 +37,7 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
         requireBodyClientFilter: false,
         hasFullText: false,
       };
-  const pageState = decodeNextPageToken(pageToken);
+  const pageState = decodeNextPageToken(pageToken, folder?.path);
   const useClientFiltering = Boolean(query && graphPlan.hasFullText);
   const predicate = useClientFiltering && query ? buildClientPredicate(query) : null;
   const requireBody = graphPlan.requireBodyClientFilter;
@@ -55,12 +58,13 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
       search: graphPlan.search ?? undefined,
       filter: graphPlan.filter ?? undefined,
       link: pageState.link,
+      folder,
       includeBody: effectiveIncludeBody,
       pageSize,
       logger,
     });
     return {
-      messages: result.messages,
+      messages: result.messages.filter((message) => !isLeftOut(message, folder)),
       ...(result.nextLink && { nextPageToken: encodeNextPageToken({ link: result.nextLink, offset: 0 }) }),
     };
   }
@@ -74,6 +78,7 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
         graph,
         search: graphPlan.search ?? undefined,
         filter: undefined,
+        folder,
         startLink: pageState.link,
         startOffset: pageState.offset,
         predicate,
@@ -105,6 +110,7 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
       const fallbackResult = await collectClientFilteredPages({
         graph,
         filter: fallbackFilter,
+        folder,
         includeBody: effectiveIncludeBody,
         pageSize,
         predicate,
@@ -136,24 +142,32 @@ export async function searchMessages(graph: Client, opts: OutlookSearchOptions):
   return { messages: searchResult.collected };
 }
 
+function isLeftOut(message: Message, folder: MailFolder | undefined): boolean {
+  return Boolean(message.parentFolderId && folder?.leaveOut?.has(message.parentFolderId));
+}
+
+/** Every field the results, the client-side filter and the folder check read; one left out is taken as missing. */
+const SELECT_FIELDS = ['id', 'conversationId', 'parentFolderId', 'receivedDateTime', 'subject', 'bodyPreview', 'from', 'toRecipients', 'ccRecipients', 'bccRecipients', 'categories', 'hasAttachments', 'importance', 'isRead'];
+
 interface GraphPageParams {
   search?: string;
   filter?: string;
   /** Path and query of a next-page link; when set it is requested as given and the other parameters are not used. */
   link?: string | undefined;
+  folder?: MailFolder | undefined;
   includeBody: boolean;
   pageSize: number;
   logger: Logger;
 }
 
 async function fetchGraphPage(graph: Client, params: GraphPageParams): Promise<{ messages: Message[]; nextLink?: string }> {
-  const { search, filter, link, includeBody, pageSize, logger } = params;
+  const { search, filter, link, folder, includeBody, pageSize, logger } = params;
   let request: GraphRequest;
 
   if (link) {
     request = graph.api(link);
   } else {
-    request = graph.api('/me/messages');
+    request = graph.api(folder?.path ?? '/me/messages');
     if (search) {
       request = request.search(search);
     }
@@ -161,7 +175,7 @@ async function fetchGraphPage(graph: Client, params: GraphPageParams): Promise<{
       request = request.filter(filter);
     }
     request = request.top(Math.min(pageSize, 1000));
-    const selectFields = includeBody ? ['id', 'conversationId', 'receivedDateTime', 'subject', 'bodyPreview', 'body', 'from', 'toRecipients', 'ccRecipients', 'bccRecipients'] : ['id', 'conversationId', 'receivedDateTime', 'subject', 'bodyPreview', 'from', 'toRecipients', 'ccRecipients', 'bccRecipients'];
+    const selectFields = includeBody ? [...SELECT_FIELDS, 'body'] : SELECT_FIELDS;
     request = request.select(selectFields.join(','));
   }
 
@@ -174,7 +188,7 @@ async function fetchGraphPage(graph: Client, params: GraphPageParams): Promise<{
 
   const response = await request.get();
   const messages: Message[] = response.value || [];
-  const nextLink: string | undefined = response['@odata.nextLink'] ? checkNextLink(response['@odata.nextLink']) : undefined;
+  const nextLink: string | undefined = response['@odata.nextLink'] ? checkNextLink(response['@odata.nextLink'], folder?.path) : undefined;
 
   logger.info(`Graph page returned ${messages.length} messages`, {
     hasNextPage: !!nextLink,
@@ -188,6 +202,7 @@ interface CollectParams {
   search?: string;
   filter?: string;
   startLink?: string | undefined;
+  folder?: MailFolder | undefined;
   startOffset?: number;
   predicate: ((message: Message) => boolean) | null;
   includeBody: boolean;
@@ -207,7 +222,7 @@ interface CollectResult {
 const EMPTY_COLLECT: CollectResult = { collected: [], capHit: false };
 
 async function collectClientFilteredPages(params: CollectParams): Promise<CollectResult> {
-  const { graph, search, filter, startLink, startOffset = 0, predicate, includeBody, pageSize, logger, maxPages, mode } = params;
+  const { graph, search, filter, folder, startLink, startOffset = 0, predicate, includeBody, pageSize, logger, maxPages, mode } = params;
   let currentLink = startLink;
   let offset = startOffset;
   const collected: Message[] = [];
@@ -227,6 +242,7 @@ async function collectClientFilteredPages(params: CollectParams): Promise<Collec
       search,
       filter,
       link: currentLink,
+      folder,
       includeBody,
       pageSize,
       logger,
@@ -245,7 +261,7 @@ async function collectClientFilteredPages(params: CollectParams): Promise<Collec
 
     for (let idx = 0; idx < sliced.length; idx += 1) {
       const message = sliced[idx];
-      if (predicate && !predicate(message)) {
+      if (isLeftOut(message, folder) || (predicate && !predicate(message))) {
         continue;
       }
       collected.push(message);
