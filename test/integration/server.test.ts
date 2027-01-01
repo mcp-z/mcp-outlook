@@ -40,7 +40,6 @@ describe('Outlook MCP Server Component Tests', () => {
           env: {
             NODE_ENV: 'test',
             TOKEN_STORE_URI: pathToFileURL(path.join(stateDir, 'tokens.json')).href,
-            DCR_STORE_URI: pathToFileURL(path.join(stateDir, 'dcr.json')).href,
             RESOURCE_STORE_URI: pathToFileURL(path.join(stateDir, 'files')).href,
           },
         },

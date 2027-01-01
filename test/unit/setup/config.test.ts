@@ -1,11 +1,16 @@
 import '../../lib/env-loader.ts';
+import type { ServerConfig } from '@mcp-z/mcp-outlook';
 import { setup } from '@mcp-z/mcp-outlook';
 import assert from 'assert';
 import * as fs from 'fs';
-import { safeRmSync } from 'fs-remove-compat';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { createDcrStore } from '../../../src/setup/runtime.ts';
+
+type LocalServerConfig = Extract<ServerConfig, { auth: 'loopback-oauth' | 'device-code' }>;
+const local = (config: ServerConfig): LocalServerConfig => {
+  assert.notStrictEqual(config.auth, 'authorization-server');
+  return config as LocalServerConfig;
+};
 
 describe('setup.parseConfig', () => {
   const baseEnv = {
@@ -20,7 +25,7 @@ describe('setup.parseConfig', () => {
         MS_CLIENT_SECRET: 'test-client-secret',
       };
 
-      const config = setup.parseConfig([], env);
+      const config = local(setup.parseConfig([], env));
 
       assert.strictEqual(config.clientId, 'test-client-id');
       assert.strictEqual(config.clientSecret, 'test-client-secret');
@@ -29,7 +34,7 @@ describe('setup.parseConfig', () => {
     });
 
     it('parses config with optional client secret omitted', () => {
-      const config = setup.parseConfig([], baseEnv);
+      const config = local(setup.parseConfig([], baseEnv));
 
       assert.strictEqual(config.clientId, 'test-client-id');
       assert.strictEqual(config.clientSecret, undefined);
@@ -42,129 +47,12 @@ describe('setup.parseConfig', () => {
       const config = setup.parseConfig(['--auth=loopback-oauth'], baseEnv);
 
       assert.strictEqual(config.auth, 'loopback-oauth');
-      assert.strictEqual(config.dcrConfig, undefined);
     });
 
     it('parses --auth=device-code', () => {
       const config = setup.parseConfig(['--auth=device-code'], baseEnv);
 
       assert.strictEqual(config.auth, 'device-code');
-      assert.strictEqual(config.dcrConfig, undefined);
-    });
-  });
-
-  describe('DCR mode configuration', () => {
-    describe('Self-hosted DCR mode', () => {
-      it('parses DCR mode with self-hosted configuration', () => {
-        const env = {
-          ...baseEnv,
-          DCR_MODE: 'self-hosted',
-          DCR_STORE_URI: 'file://.dcr.json',
-        };
-
-        const config = setup.parseConfig(['--auth=dcr'], env);
-
-        assert.strictEqual(config.auth, 'dcr');
-        assert.ok(config.dcrConfig);
-        assert.strictEqual(config.dcrConfig.mode, 'self-hosted');
-        assert.strictEqual(config.dcrConfig.storeUri, 'file://.dcr.json');
-        assert.strictEqual(config.dcrConfig.verifyUrl, undefined);
-        assert.strictEqual(config.dcrConfig.clientId, 'test-client-id');
-        assert.strictEqual(config.dcrConfig.tenantId, 'common');
-      });
-
-      it('parses DCR mode with CLI --dcr-store-uri', () => {
-        const env = {
-          ...baseEnv,
-        };
-
-        const config = setup.parseConfig(['--auth=dcr', '--dcr-store-uri=file://custom-path/store.json'], env);
-
-        assert.strictEqual(config.auth, 'dcr');
-        assert.ok(config.dcrConfig);
-        assert.strictEqual(config.dcrConfig.mode, 'self-hosted');
-        assert.strictEqual(config.dcrConfig.storeUri, 'file://custom-path/store.json');
-      });
-    });
-
-    describe('External DCR mode is refused with --auth=dcr', () => {
-      const notSupported = { name: 'Error', message: /^external DCR mode is not supported/ };
-      const verifyUrlNotSupported = { name: 'Error', message: /DCR_VERIFY_URL is not supported/ };
-
-      it('refuses DCR_MODE=external', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr'], { ...baseEnv, DCR_MODE: 'external', DCR_VERIFY_URL: 'https://auth.example.com/oauth/verify' }), notSupported);
-      });
-
-      it('refuses --dcr-mode=external', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr', '--dcr-mode=external'], { ...baseEnv, DCR_VERIFY_URL: 'https://auth.example.com/oauth/verify' }), notSupported);
-      });
-
-      it('refuses external mode without a verify URL with the same error', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr'], { ...baseEnv, DCR_MODE: 'external' }), notSupported);
-      });
-
-      it('refuses --dcr-mode=external over DCR_MODE=self-hosted', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr', '--dcr-mode=external'], { ...baseEnv, DCR_MODE: 'self-hosted', DCR_STORE_URI: 'file://.dcr.json' }), notSupported);
-      });
-
-      it('refuses --dcr-verify-url', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr', '--dcr-verify-url=https://new.example.com/verify'], baseEnv), verifyUrlNotSupported);
-      });
-
-      it('refuses DCR_VERIFY_URL', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr'], { ...baseEnv, DCR_VERIFY_URL: 'https://old.example.com/verify' }), verifyUrlNotSupported);
-      });
-
-      it('does not refuse stale external settings outside --auth=dcr', () => {
-        const config = setup.parseConfig(['--auth=loopback-oauth'], { ...baseEnv, DCR_MODE: 'external', DCR_VERIFY_URL: 'https://auth.example.com/oauth/verify' });
-        assert.strictEqual(config.auth, 'loopback-oauth');
-        assert.strictEqual(config.dcrConfig, undefined);
-      });
-    });
-
-    describe('DCR mode defaults', () => {
-      it('defaults to self-hosted mode when DCR_MODE not specified', () => {
-        const config = setup.parseConfig(['--auth=dcr'], { ...baseEnv, DCR_STORE_URI: 'file://.dcr.json' });
-
-        assert.strictEqual(config.auth, 'dcr');
-        assert.ok(config.dcrConfig);
-        assert.strictEqual(config.dcrConfig.mode, 'self-hosted');
-        assert.strictEqual(config.dcrConfig.storeUri, 'file://.dcr.json');
-      });
-
-      it('accepts --dcr-mode=self-hosted given explicitly', () => {
-        const config = setup.parseConfig(['--auth=dcr', '--dcr-mode=self-hosted'], baseEnv);
-        assert.strictEqual(config.dcrConfig?.mode, 'self-hosted');
-        assert.strictEqual(config.dcrConfig?.storeUri, undefined);
-      });
-    });
-
-    describe('DCR CLI overrides', () => {
-      it('CLI --dcr-store-uri overrides DCR_STORE_URI env var', () => {
-        const env = {
-          ...baseEnv,
-          DCR_MODE: 'self-hosted',
-          DCR_STORE_URI: 'file://old-path/store.json',
-        };
-
-        const config = setup.parseConfig(['--auth=dcr', '--dcr-store-uri=file://new-path/store.json'], env);
-
-        assert.strictEqual(config.auth, 'dcr');
-        assert.ok(config.dcrConfig);
-        assert.strictEqual(config.dcrConfig.storeUri, 'file://new-path/store.json');
-      });
-    });
-
-    describe('Invalid DCR mode', () => {
-      const invalid = { name: 'Error', message: 'Invalid DCR mode "invalid": only self-hosted is supported' };
-
-      it('throws error for invalid --dcr-mode value', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr', '--dcr-mode=invalid'], baseEnv), invalid);
-      });
-
-      it('throws error for invalid DCR_MODE env var', () => {
-        assert.throws(() => setup.parseConfig(['--auth=dcr'], { ...baseEnv, DCR_MODE: 'invalid' }), invalid);
-      });
     });
   });
 
@@ -206,7 +94,7 @@ describe('setup.parseConfig', () => {
       HEADLESS: 'true', // Explicit HEADLESS env var (no NODE_ENV magic)
     };
 
-    const config = setup.parseConfig([], env);
+    const config = local(setup.parseConfig([], env));
 
     assert.strictEqual(config.headless, true);
   });
@@ -217,7 +105,7 @@ describe('setup.parseConfig', () => {
       HEADLESS: 'false', // Env says false, but CLI arg overrides
     };
 
-    const config = setup.parseConfig(['--headless'], env);
+    const config = local(setup.parseConfig(['--headless'], env));
 
     // CLI arg --headless should override HEADLESS env var
     assert.strictEqual(config.headless, true);
@@ -230,7 +118,7 @@ describe('setup.parseConfig', () => {
       MS_TENANT_ID: 'test-tenant-id',
     };
 
-    const config = setup.parseConfig([], testEnv);
+    const config = local(setup.parseConfig([], testEnv));
 
     assert.strictEqual(config.clientId, 'test-client-id');
     assert.strictEqual(config.tenantId, 'test-tenant-id');
@@ -250,7 +138,7 @@ describe('setup.parseConfig', () => {
       PORT: testPort.toString(),
     };
 
-    const config = setup.parseConfig([], env);
+    const config = local(setup.parseConfig([], env));
 
     assert.strictEqual(config.transport.type, 'http');
     assert.strictEqual(config.transport.port, testPort);
@@ -266,7 +154,7 @@ describe('setup.parseConfig', () => {
       PORT: envPort.toString(), // Env var should be overridden by CLI flag
     };
 
-    const config = setup.parseConfig([`--port=${cliPort}`], env);
+    const config = local(setup.parseConfig([`--port=${cliPort}`], env));
 
     assert.strictEqual(config.transport.type, 'http');
     assert.strictEqual(config.transport.port, cliPort); // CLI flag wins
@@ -274,10 +162,19 @@ describe('setup.parseConfig', () => {
     assert.strictEqual(config.redirectUri, undefined);
   });
 
-  it('parses --redirect-uri when explicitly provided', () => {
-    const config = setup.parseConfig(['--redirect-uri=https://example.com/callback'], baseEnv);
+  it('parses --redirect-uri when explicitly provided over HTTP', () => {
+    const config = local(setup.parseConfig(['--port=4000', '--redirect-uri=https://example.com/callback'], baseEnv));
 
     assert.strictEqual(config.redirectUri, 'https://example.com/callback');
+  });
+
+  it('parses --auth=authorization-server without the Microsoft ids', () => {
+    const config = setup.parseConfig(['--port=4000', '--base-url=https://mcp.example.com', '--auth=authorization-server', '--authorization-server-url=https://auth.example.com', '--authorization-server-client-id=mcp-outlook'], { AUTHORIZATION_SERVER_CLIENT_SECRET: 'test-secret' });
+
+    assert.ok(config.auth === 'authorization-server');
+    assert.strictEqual(config.authorizationServer.issuer, 'https://auth.example.com');
+    assert.strictEqual(config.authorizationServer.resource, 'https://mcp.example.com/mcp');
+    assert.strictEqual(config.authorizationServer.clientId, 'mcp-outlook');
   });
 
   it('parses --stdio explicitly', () => {
@@ -332,54 +229,10 @@ describe('setup.parseConfig', () => {
     assert.strictEqual(config.logLevel, 'warn');
   });
 
-  describe('server.json DCR settings', () => {
-    type Entry = { name?: string };
-    const manifest = JSON.parse(fs.readFileSync(path.resolve('server.json'), 'utf8')) as { packages: { environmentVariables: Entry[]; packageArguments: Entry[] }[] };
-
-    it('lists no external DCR setting in either transport', () => {
-      const names = manifest.packages.flatMap((p) => [...p.environmentVariables, ...p.packageArguments].map((e) => e.name));
-      for (const setting of ['--dcr-mode', '--dcr-verify-url', 'DCR_MODE', 'DCR_VERIFY_URL']) assert.ok(!names.includes(setting), `server.json still lists ${setting}`);
-    });
-  });
-
   describe('server.json store entries', () => {
     type Entry = { name?: string; value?: string; default?: string; placeholder?: string; description?: string };
     const manifest = JSON.parse(fs.readFileSync(path.resolve('server.json'), 'utf8')) as { packages: { transport: { type: string }; environmentVariables: Entry[]; packageArguments: Entry[] }[] };
     const entries = (names: string[]) => manifest.packages.flatMap((p) => [...p.environmentVariables, ...p.packageArguments].filter((e) => names.includes(e.name ?? '')).map((e) => ({ transport: p.transport.type, ...e })));
-
-    describe('DCR store', () => {
-      const dcrEntries = entries(['DCR_STORE_URI', '--dcr-store-uri']);
-
-      it('lists the entries in the HTTP transport', () => {
-        assert.strictEqual(dcrEntries.filter((e) => e.name === 'DCR_STORE_URI').length, 1);
-        assert.strictEqual(dcrEntries.filter((e) => e.name === '--dcr-store-uri').length, 1);
-      });
-
-      it('carries no fixed value or default, so a generated configuration keeps the server default', () => {
-        for (const entry of dcrEntries) {
-          assert.strictEqual(entry.value, undefined, `${entry.transport} ${entry.name} has a value`);
-          assert.strictEqual(entry.default, undefined, `${entry.transport} ${entry.name} has a default`);
-        }
-      });
-
-      it('shows the shared default store as the placeholder, and the code builds its file at that name', async () => {
-        const placeholder = dcrEntries.find((e) => e.name === 'DCR_STORE_URI')?.placeholder;
-        assert.strictEqual(placeholder, 'file+shared://~/.mcp-z/dcr.json');
-        const saved = process.env.DCR_STORE_URI;
-        delete process.env.DCR_STORE_URI;
-        const baseDir = path.resolve('.tmp', `server-json-dcr-${process.pid}`);
-        fs.mkdirSync(baseDir, { recursive: true });
-        try {
-          const store = await createDcrStore(baseDir, true, { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} });
-          await store?.set('dcr:client:x', { x: 1 });
-          await store?.disconnect();
-          assert.ok(fs.existsSync(path.join(baseDir, path.basename(String(placeholder)))), 'the default DCR store file is not named like the placeholder');
-        } finally {
-          if (saved !== undefined) process.env.DCR_STORE_URI = saved;
-          safeRmSync(baseDir, { recursive: true, force: true });
-        }
-      });
-    });
 
     it('lists no token store entry whose value could pin a path', () => {
       for (const entry of entries(['TOKEN_STORE_URI', '--token-store-uri'])) {

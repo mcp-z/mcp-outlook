@@ -64,6 +64,8 @@ export default async function createMiddlewareContext() {
   // Validate exactly 1 account exists
   const accountId = await validateSingleAccount(tokenStore, config.name);
 
+  if (config.auth === 'authorization-server') throw new Error('Loopback test context requires loopback-oauth config');
+
   const authProvider = new LoopbackOAuthProvider({
     service: config.name,
     clientId: config.clientId,

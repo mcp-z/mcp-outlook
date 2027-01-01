@@ -124,9 +124,9 @@ Example (http) - Create .mcp.json:
 }
 ```
 
-Local (default): omit REDIRECT_URI → ephemeral loopback, no sign-in is asked for on localhost. Cloud: use `--auth=dcr` (see [DCR](#dcr-self-hosted)). Over HTTP without `--auth=dcr`, the server refuses to start when `--base-url`, `BASE_URL`, `--redirect-uri` or `REDIRECT_URI` names a host that is not loopback (localhost, 127.0.0.0/8, ::1). This includes device-code mode. CSV export (`messages-export-csv`) works on localhost and over stdio, and is not available with `--auth=dcr`. `--auth=dcr` turns on sign-in. It accepts Client ID Metadata Documents, which the MCP 2026-07-28 specification recommends, as well as Dynamic Client Registration (DCR), which that specification deprecates. Running a server with `--auth=dcr` on the internet is not advised yet: a coming release strengthens its sign-in.
+Local (default): omit REDIRECT_URI → ephemeral loopback, no sign-in is asked for on localhost. Cloud: use `--auth=authorization-server` (see [Authorization server](#authorization-server---authauthorization-server)). Over HTTP without `--auth=authorization-server`, the server refuses to start when `--base-url`, `BASE_URL`, `--redirect-uri` or `REDIRECT_URI` names a host that is not loopback (localhost, 127.0.0.0/8, ::1). This includes device-code mode. CSV export (`messages-export-csv`) works on localhost and over stdio, and is not available with `--auth=authorization-server`.
 
-A server without sign-in gives every caller that can reach it the saved Microsoft account. If a proxy or tunnel reaches such a server, anyone who can reach the proxy or tunnel can use the saved account, so put `--auth=dcr` on any server a proxy or tunnel can reach.
+A server without sign-in gives every caller that can reach it the saved Microsoft account. If a proxy or tunnel reaches such a server, anyone who can reach the proxy or tunnel can use the saved account, so put `--auth=authorization-server` on any server a proxy or tunnel can reach.
 
 Note: the `start` block is a helper in `npx @mcp-z/cli up` for starting an HTTP server from your `.mcp.json`. See [@mcp-z/cli](https://github.com/mcp-z/cli) for details.
 
@@ -149,35 +149,39 @@ Useful for headless or remote environments.
 }
 ```
 
-### DCR (self-hosted)
+### Authorization server (`--auth=authorization-server`)
 
-HTTP only. Requires a public base URL. CSV export and `/files` are disabled in DCR mode; `resourceStoreUri` is ignored.
+HTTP only. Delegates sign-in to a separate RFC 8414 authorization server (CIMD or DCR happens at that service). The MCP server publishes RFC 9728 protected resource metadata, verifies every bearer token for this server's `resource` (RFC 8707), and exchanges it for the signed-in person's Microsoft Graph access. No `MS_CLIENT_ID` or `MS_TENANT_ID` is needed on the MCP server in this mode. CSV export and `/files` are disabled; `resourceStoreUri` is ignored.
 
-```json
-{
-  "mcpServers": {
-    "outlook-dcr": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@mcp-z/mcp-outlook",
-        "--auth=dcr",
-        "--port=3456",
-        "--base-url=https://oauth.example.com"
-      ],
-      "env": {
-        "MS_CLIENT_ID": "your-client-id",
-        "MS_TENANT_ID": "common",
-        "MS_CLIENT_SECRET": "your-client-secret"
-      }
-    }
-  }
-}
+For a tested authorization server you can run yourself, see the [Better Auth example in `@mcp-z/oauth`](https://github.com/mcp-z/oauth#example-service-better-auth).
+
+**Better Auth:**
+
+```bash
+AUTHORIZATION_SERVER_CLIENT_SECRET=... \
+  npx -y @mcp-z/mcp-outlook --port=3456 --base-url=https://outlook.example.com \
+  --auth=authorization-server \
+  --authorization-server-url=https://auth.example.com/api/auth \
+  --authorization-server-client-id=mcp-outlook \
+  --token-exchange-url=https://auth.example.com/exchange
 ```
 
-In `--auth=dcr` mode, every request to `/mcp` needs a bearer token issued by the server's own `/oauth/register` and `/oauth/authorize` flow; a request without a valid one gets 401 with a `WWW-Authenticate` challenge that points clients to it.
+**Microsoft Entra ID (On-Behalf-Of):**
 
-In `--auth=dcr` mode, `/oauth/register` accepts anonymous registrations with no limit, and stored registrations do not expire. If you expose the server to the internet, limit that endpoint in your reverse proxy.
+Written from Microsoft's documentation and not run against Entra. MCP clients that register themselves (CIMD or DCR) need more than Entra: see [the notes in `@mcp-z/oauth`](https://github.com/mcp-z/oauth#sign-in-by-an-authorization-server).
+
+```bash
+AUTHORIZATION_SERVER_CLIENT_SECRET=... \
+  npx -y @mcp-z/mcp-outlook --port=3456 --base-url=https://outlook.example.com \
+  --auth=authorization-server \
+  --authorization-server-url=https://login.microsoftonline.com/YOUR_TENANT_ID/v2.0 \
+  --authorization-server-client-id=YOUR_API_APP_ID \
+  --authorization-server-audience=YOUR_API_APP_ID \
+  --token-exchange-token-field=assertion \
+  --token-exchange-params="grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&requested_token_use=on_behalf_of&scope=https://graph.microsoft.com/User.Read%20https://graph.microsoft.com/Mail.ReadWrite%20https://graph.microsoft.com/Mail.Send%20https://graph.microsoft.com/MailboxSettings.ReadWrite%20offline_access&subject_token_type=&requested_token_type="
+```
+
+`AUTHORIZATION_SERVER_CLIENT_SECRET` must be passed via the environment (refused as a CLI argument). Every request to `/mcp` without a valid bearer token for this server gets `401` with a `WWW-Authenticate` challenge pointing to `/.well-known/oauth-protected-resource/mcp`.
 
 ## How to use
 
@@ -218,7 +222,7 @@ See [`server.json`](https://github.com/mcp-z/mcp-outlook/blob/master/server.json
 
 ## Storage backends
 
-OAuth tokens (`TOKEN_STORE_URI`) and DCR registrations (`DCR_STORE_URI`) are stored through [keyv-registry](https://www.npmjs.com/package/keyv-registry), which picks an adapter from the URI protocol.
+OAuth tokens (`TOKEN_STORE_URI`) are stored through [keyv-registry](https://www.npmjs.com/package/keyv-registry), which picks an adapter from the URI protocol.
 
 The default is a JSON file under `~/.mcp-z/` (`file+shared://`), written under a lock so several mcp-z servers and the cli can share `.mcp-z/tokens.json` without undoing each other's sign-ins; upgrade them together, because an older one still rewrites the whole file. `file://` (keyv-file) and `memory://` also work with no extra setup.
 

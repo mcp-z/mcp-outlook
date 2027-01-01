@@ -61,14 +61,6 @@
           "dependsOn": { "AUTH_MODE": ["loopback-oauth"] }
         },
         {
-          "name": "REDIRECT_URI",
-          "description": "OAuth redirect URI (optional, default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.",
-          "placeholder": "http://localhost:{PORT}/oauth/callback",
-          "isRequired": false,
-          "isSecret": false,
-          "dependsOn": { "AUTH_MODE": ["loopback-oauth"] }
-        },
-        {
           "name": "RESOURCE_STORE_URI",
           "description": "Resource store URI for CSV export files (file://). Default: .mcp-z/mcp-outlook/files beside the nearest .mcp.json, else ~/.mcp-z/mcp-outlook/files",
           "placeholder": "file://~/.mcp-z/mcp-outlook/files",
@@ -84,7 +76,7 @@
         },
         {
           "name": "BASE_URL",
-          "description": "Base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr.",
+          "description": "Base URL for HTTP transport (used for OAuth endpoints and file links). Over HTTP a non-loopback address needs --auth=authorization-server.",
           "placeholder": "http://localhost:{PORT}",
           "isRequired": false,
           "isSecret": false
@@ -119,18 +111,13 @@
         },
         {
           "type": "named",
-          "name": "--redirect-uri",
-          "description": "OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr."
-        },
-        {
-          "type": "named",
           "name": "--resource-store-uri",
           "description": "Override resource store URI for CSV export files"
         },
         {
           "type": "named",
           "name": "--base-url",
-          "description": "Override base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr."
+          "description": "Override base URL for HTTP transport (used for OAuth endpoints and file links). Over HTTP a non-loopback address needs --auth=authorization-server."
         },
         {
           "type": "named",
@@ -158,17 +145,19 @@
       "environmentVariables": [
         {
           "name": "MS_CLIENT_ID",
-          "description": "Microsoft OAuth client ID (required for OAuth authentication modes)",
+          "description": "Microsoft OAuth client ID (required for loopback-oauth and device-code modes; not needed for authorization-server mode)",
           "placeholder": "12345678-abcd-1234-abcd-123456789abc",
-          "isRequired": true,
-          "isSecret": false
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["loopback-oauth", "device-code"] }
         },
         {
           "name": "MS_TENANT_ID",
-          "description": "Microsoft tenant ID (required for OAuth authentication)",
+          "description": "Microsoft tenant ID (required for loopback-oauth and device-code modes; not needed for authorization-server mode)",
           "placeholder": "common",
-          "isRequired": true,
-          "isSecret": false
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["loopback-oauth", "device-code"] }
         },
         {
           "name": "MS_CLIENT_SECRET",
@@ -182,9 +171,65 @@
           "value": "loopback-oauth",
           "description": "Authentication mode",
           "placeholder": "loopback-oauth",
-          "choices": ["loopback-oauth", "device-code", "dcr"],
+          "choices": ["loopback-oauth", "device-code", "authorization-server"],
           "isRequired": false,
           "isSecret": false
+        },
+        {
+          "name": "AUTHORIZATION_SERVER_URL",
+          "description": "Authorization server RFC 8414 issuer URL (required for authorization-server mode)",
+          "placeholder": "https://auth.example.com/api/auth",
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
+        },
+        {
+          "name": "AUTHORIZATION_SERVER_CLIENT_ID",
+          "description": "This server's client ID at the authorization server (required for authorization-server mode)",
+          "placeholder": "mcp-outlook",
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
+        },
+        {
+          "name": "AUTHORIZATION_SERVER_CLIENT_SECRET",
+          "description": "This server's client secret at the authorization server (required for authorization-server mode; environment only)",
+          "placeholder": "your-client-secret",
+          "isRequired": false,
+          "isSecret": true,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
+        },
+        {
+          "name": "AUTHORIZATION_SERVER_AUDIENCE",
+          "description": "Optional expected aud claim when the authorization server uses its own identifier instead of this server's URL",
+          "placeholder": "YOUR_API_APP_ID",
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
+        },
+        {
+          "name": "TOKEN_EXCHANGE_URL",
+          "description": "Optional token exchange endpoint override (defaults to the authorization server's token_endpoint)",
+          "placeholder": "https://auth.example.com/exchange",
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
+        },
+        {
+          "name": "TOKEN_EXCHANGE_PARAMS",
+          "description": "Optional form-encoded token exchange parameters (a=b&c=d)",
+          "placeholder": "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer",
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
+        },
+        {
+          "name": "TOKEN_EXCHANGE_TOKEN_FIELD",
+          "description": "Optional form field carrying the person's MCP token (default: subject_token)",
+          "placeholder": "subject_token",
+          "isRequired": false,
+          "isSecret": false,
+          "dependsOn": { "AUTH_MODE": ["authorization-server"] }
         },
         {
           "name": "HEADLESS",
@@ -193,23 +238,15 @@
           "isRequired": false,
           "isSecret": false,
           "default": "false",
-          "dependsOn": { "AUTH_MODE": ["loopback-oauth", "dcr"] }
+          "dependsOn": { "AUTH_MODE": ["loopback-oauth"] }
         },
         {
           "name": "REDIRECT_URI",
-          "description": "OAuth redirect URI (optional, default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr.",
+          "description": "OAuth redirect URI (optional, default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=authorization-server.",
           "placeholder": "http://localhost:{PORT}/oauth/callback",
           "isRequired": false,
           "isSecret": false,
           "dependsOn": { "AUTH_MODE": ["loopback-oauth"] }
-        },
-        {
-          "name": "DCR_STORE_URI",
-          "description": "DCR client storage URI (for self-hosted DCR mode). Default: .mcp-z/dcr.json beside the nearest .mcp.json, else ~/.mcp-z/dcr.json",
-          "placeholder": "file+shared://~/.mcp-z/dcr.json",
-          "isRequired": false,
-          "isSecret": false,
-          "dependsOn": { "AUTH_MODE": ["dcr"] }
         },
         {
           "name": "RESOURCE_STORE_URI",
@@ -227,7 +264,7 @@
         },
         {
           "name": "BASE_URL",
-          "description": "Base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr.",
+          "description": "Base URL for HTTP transport (used for OAuth endpoints and file links). Over HTTP a non-loopback address needs --auth=authorization-server.",
           "placeholder": "http://localhost:{PORT}",
           "isRequired": false,
           "isSecret": false
@@ -254,7 +291,37 @@
           "type": "named",
           "name": "--auth",
           "description": "Authentication mode",
-          "choices": ["loopback-oauth", "device-code", "dcr"]
+          "choices": ["loopback-oauth", "device-code", "authorization-server"]
+        },
+        {
+          "type": "named",
+          "name": "--authorization-server-url",
+          "description": "Authorization server RFC 8414 issuer URL (for --auth=authorization-server)"
+        },
+        {
+          "type": "named",
+          "name": "--authorization-server-client-id",
+          "description": "This server's client ID at the authorization server (for --auth=authorization-server)"
+        },
+        {
+          "type": "named",
+          "name": "--authorization-server-audience",
+          "description": "Optional expected aud claim when it differs from this server's URL"
+        },
+        {
+          "type": "named",
+          "name": "--token-exchange-url",
+          "description": "Optional token exchange endpoint override"
+        },
+        {
+          "type": "named",
+          "name": "--token-exchange-params",
+          "description": "Optional form-encoded token exchange parameters"
+        },
+        {
+          "type": "named",
+          "name": "--token-exchange-token-field",
+          "description": "Optional form field carrying the person's MCP token"
         },
         {
           "type": "named",
@@ -269,12 +336,7 @@
         {
           "type": "named",
           "name": "--redirect-uri",
-          "description": "OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=dcr."
-        },
-        {
-          "type": "named",
-          "name": "--dcr-store-uri",
-          "description": "DCR client storage URI (for self-hosted DCR mode)"
+          "description": "OAuth redirect URI (default: ephemeral loopback). Over HTTP a non-loopback address needs --auth=authorization-server."
         },
         {
           "type": "named",
@@ -284,7 +346,7 @@
         {
           "type": "named",
           "name": "--base-url",
-          "description": "Override base URL for HTTP transport (used for OAuth/DCR endpoints and file links). Over HTTP a non-loopback address needs --auth=dcr."
+          "description": "Override base URL for HTTP transport (used for OAuth endpoints and file links). Over HTTP a non-loopback address needs --auth=authorization-server."
         },
         {
           "type": "named",

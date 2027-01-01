@@ -6,7 +6,7 @@ import { KeyvFile } from 'keyv-file';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import createStore from '../../../src/lib/create-store.ts';
-import { createDcrStore, createTokenStore } from '../../../src/setup/runtime.ts';
+import { createTokenStore } from '../../../src/setup/runtime.ts';
 
 const fixture = path.join(process.cwd(), 'test', 'fixtures', 'keyv5-tokens.json');
 
@@ -72,20 +72,22 @@ describe('createStore keyv 5 migration (outlook)', () => {
       KeyvFile.prototype.get = original;
     }
   });
+
+  it('names only the protocol when the store cannot be created, never the URI', async () => {
+    await assert.rejects(createStore<unknown>('nosuchproto://user:secretpw@host/0', logger), (err: Error) => err.message.startsWith('Failed to create store for nosuchproto:') && !err.message.includes('secretpw'));
+  });
 });
 
 describe('create-store default stores (outlook)', () => {
   const root = path.resolve('.tmp', `create-store-default-${process.pid}`);
   const logger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
-  const saved = { token: process.env.TOKEN_STORE_URI, dcr: process.env.DCR_STORE_URI };
+  const saved = process.env.TOKEN_STORE_URI;
 
   before(() => {
     delete process.env.TOKEN_STORE_URI;
-    delete process.env.DCR_STORE_URI;
   });
   after(() => {
-    if (saved.token !== undefined) process.env.TOKEN_STORE_URI = saved.token;
-    if (saved.dcr !== undefined) process.env.DCR_STORE_URI = saved.dcr;
+    if (saved !== undefined) process.env.TOKEN_STORE_URI = saved;
     safeRmSync(root, { recursive: true, force: true });
   });
 
@@ -114,22 +116,6 @@ describe('create-store default stores (outlook)', () => {
     }
   });
 
-  it('two DCR stores opened from the default URI keep each other registrations', async () => {
-    const folder = scratch('shared-dcr');
-    const first = await createDcrStore(folder, true, logger);
-    const second = await createDcrStore(folder, true, logger);
-    assert.ok(first && second);
-    try {
-      await first.set('dcr:client:a', { accessToken: 'a' });
-      await second.set('dcr:client:b', { accessToken: 'b' });
-      assert.strictEqual(await accessToken(first, 'dcr:client:b'), 'b');
-      assert.strictEqual(await accessToken(second, 'dcr:client:a'), 'a');
-    } finally {
-      await first.disconnect();
-      await second.disconnect();
-    }
-  });
-
   it('reads a file written through an explicit file:// URI', async () => {
     const folder = scratch('written-by-keyv-file');
     const file = path.join(folder, 'tokens.json');
@@ -149,7 +135,7 @@ describe('create-store default stores (outlook)', () => {
     const file = path.join(folder, 'tokens.json');
     const damaged = '{"cache":[["a"';
     fs.writeFileSync(file, damaged);
-    await assert.rejects(createTokenStore(folder, logger), (err: Error) => err.message.includes(file));
+    await assert.rejects(createTokenStore(folder, logger), (err: Error & { cause?: Error }) => err.message.startsWith('Failed to create store for file') && String(err.cause?.message).includes(file));
     assert.strictEqual(fs.readFileSync(file, 'utf8'), damaged);
   });
 });

@@ -8,9 +8,10 @@ describe('setup/version-help', () => {
     assert.ok(output?.includes('~/.config/mcp-z/mcp-outlook/.env'));
   });
 
-  it('help no longer lists the external DCR settings', () => {
+  it('help names authorization-server mode and no DCR setting', () => {
     const { output } = handleVersionHelp(['--help']);
-    for (const setting of ['--dcr-mode', '--dcr-verify-url', 'DCR_MODE', 'DCR_VERIFY_URL']) assert.ok(!output?.includes(setting), `help still lists ${setting}`);
+    assert.ok(output?.includes('authorization-server'));
+    assert.ok(!/dcr/i.test(output ?? ''), output);
   });
 
   it('help names both cases of the resource store default', () => {
@@ -19,12 +20,12 @@ describe('setup/version-help', () => {
     assert.ok(!output?.includes('(default: file://~/.mcp-z/mcp-outlook/files)'));
   });
 
-  it('help says a non-loopback address needs --auth=dcr, for all four settings', () => {
+  it('help says a non-loopback address needs --auth=authorization-server, for all four settings', () => {
     const output = handleVersionHelp(['--help']).output ?? '';
     for (const setting of ['--redirect-uri=<uri>', '--base-url=<url>', 'REDIRECT_URI ', 'BASE_URL ']) {
       const line = output.split('\n').find((l) => l.trim().startsWith(setting));
       assert.ok(line, `${setting} is listed`);
-      assert.ok(line.includes('--auth=dcr'), line);
+      assert.ok(line.includes('--auth=authorization-server'), line);
     }
   });
 });
