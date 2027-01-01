@@ -181,6 +181,8 @@ AUTHORIZATION_SERVER_CLIENT_SECRET=... \
   --token-exchange-params="grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&requested_token_use=on_behalf_of&scope=https://graph.microsoft.com/User.Read%20https://graph.microsoft.com/Mail.ReadWrite%20https://graph.microsoft.com/Mail.Send%20https://graph.microsoft.com/MailboxSettings.ReadWrite%20offline_access&subject_token_type=&requested_token_type="
 ```
 
+The server listens on `127.0.0.1` only. For a public address, run a reverse proxy or tunnel on the same machine (or in the same container) that serves HTTPS at the `--base-url` address and forwards every path to `http://127.0.0.1:<port>`.
+
 `AUTHORIZATION_SERVER_CLIENT_SECRET` must be passed via the environment (refused as a CLI argument). Every request to `/mcp` without a valid bearer token for this server gets `401` with a `WWW-Authenticate` challenge pointing to `/.well-known/oauth-protected-resource/mcp`.
 
 ## How to use
